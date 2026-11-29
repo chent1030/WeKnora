@@ -38,12 +38,12 @@ UAA(`uaa/uaa-go`)事实:
                          WeKnora zhixun/uaa 适配层:取 userinfo
                          ├ 身份:按 UAA sub 绑定本地用户(无则创建)
                          ├ 租户:UAA tenant_id → WeKnora 租户(无则创建)
-                         ├ 租户角色:tenant_admin → admin,其余 → viewer/contributor(待定)
+                         ├ 租户角色:UAA 项目角色 weknora_tenant_admin → admin,其余 → viewer
                          ├ 超管:platform_admin → IsSystemAdmin
                          └ 业务角色:userinfo.roles → 同步到 zx_user_roles(每次登录刷新)
 ```
 
-两种登录入口(A、B)汇入同一个适配层,身份只有 UAA 一个来源,WeKnora 不保存本地密码。
+两种登录入口(A、B)汇入同一个适配层,UAA 用户使用随机不可登录的密码标记，已有本地兜底超管保留密码登录。
 
 ## 4. 逐需求设计
 
@@ -84,7 +84,7 @@ UAA(`uaa/uaa-go`)事实:
 
 ## 5. 数据模型(全部新增表,不改上游表)
 
-`zx_external_identities`、`zx_user_roles`、`zx_role_agent_grants`、`zx_agent_access_requests`、`zx_user_agent_grants`、`zx_tenant_feature_policies`。
+`zx_external_identities`、`zx_uaa_tenants`、`zx_user_roles`、`zx_role_agent_grants`、`zx_agent_access_requests`、`zx_user_agent_grants`、`zx_tenant_feature_policies`。
 迁移文件放 `migrations/versioned/` 末尾新序号(当前最新 000137),文件名带 `zx_`,**仅 PostgreSQL**(不支持 Lite,见 §9)。上游新增迁移时序号可能冲突,**合并时需重排序号**,已记入 §8。
 
 ## 6. UAA 侧改动(`uaa/uaa-go`)
@@ -107,17 +107,29 @@ UAA(`uaa/uaa-go`)事实:
 
 ## 8. 上游合并策略
 
-- 新增文件使用 `zhixun` 或 `zx_` 前缀。以下挂钩清单记录 Phase 2 已落地的上游文件改动。
+- 新增文件使用 `zhixun` 或 `zx_` 前缀。以下挂钩清单记录 Phase 2 和 Phase 3 已落地的上游文件改动。
 
   | 文件 | 作用 |
   |---|---|
   | `internal/router/router.go:212` | 在 Auth 前挂载注册和成员新增拦截，覆盖匿名注册与邀请注册。 |
   | `internal/router/router.go:265` | 在 API-key 能力校验后挂载 R4 和 D3，按 HTTP 方法与 Gin 路由模板精确匹配。 |
   | `internal/application/service/user.go:584` | 在旧 OIDC 首次登录自动建号前检查策略，沿用回调现有的错误重定向。 |
+  | `internal/application/service/user.go` 的 `NewUserService` | 双开关启用时包装上游服务。原 OIDC handler 保留 state 签名检查、nonce 和 PKCE cookie 校验，回调通过原服务接口进入适配层。 |
+  | `internal/application/service/user.go` 的 `generateTokensForTenant` | 为 UAA 用户签发的 access 和 refresh JWT 加入唯一 ID，使同秒换签和撤销独立生效。 |
+  | `internal/config/config.go` 的 `IsRBACEnforced` | UAA 模式强制执行成员和租户角色校验。 |
+  | `internal/handler/auth.go` 的 `resolveRegistrationMode` | 智询策略通过 `/auth/config` 报告 `invite_only`，隐藏注册入口。 |
+  | `internal/handler/auth.go` 的 `Login` | 允许 UAA 用户名作为登录标识。 |
+  | `internal/router/routes_auth_tenant.go` 的 `RegisterAuthRoutes` | UAA 密码登录复用上游公开认证 IP 限流器，OIDC 配置路由公开按钮文案。 |
+  | `internal/middleware/auth.go` 的 `resolveTenantRole` | 智询策略关闭孤儿租户 Owner 自愈。 |
+  | `internal/middleware/logger.go` 的 `skipsBodyLogging` | UAA 登录路径仅记录访问元数据，省略请求和响应体。 |
+  | `frontend/src/api/auth/index.ts` 和 `frontend/src/views/auth/Login.vue` | 接收并显示 `login_text`，启用 UAA 时允许用户名和邮箱。 |
 
-- 标准版部署设置 `ZHIXUN_POLICY_ENABLED=true` 启用 Phase 2，默认关闭。前端继续读取 `/auth/config`，部署仍需设置现有的 `registration_mode=invite_only`。R4 要求用户具有 `IsSystemAdmin`，其中已通过租户访问校验的超管在当前受保护请求内具备操作所需的 Admin 权限。D3 对登录用户强制执行 Admin 门槛，API key 继续按上游声明的渠道能力校验。
-- 数据源按 T1 提升凭据验证、连接验证和资源上级查询，租户 Admin 可继续维护数据源、凭据与同步。成员改角色、移除、退出空间、拒绝和撤销邀请仍走原路由守卫。超管保留兜底建号入口。
-- 后续合并项包括 UAA 登录挂钩、品牌资源与需要的依赖注入。合并上游后复核挂钩和路由覆盖测试，并在引入 `zx_` 迁移后检查序号。
+- 标准版部署设置 `ZHIXUN_POLICY_ENABLED=true` 启用 Phase 2，默认关闭。前端继续读取 `/auth/config`，策略启用时返回 `registration_mode=invite_only`。R4 要求用户具有 `IsSystemAdmin`，其中已通过租户访问校验的超管在当前受保护请求内具备操作所需的 Admin 权限。D3 对登录用户强制执行 Admin 门槛，API key 继续按上游声明的渠道能力校验。
+- 数据源按 T1 提升凭据验证、连接验证和资源上级查询，租户 Admin 可继续维护数据源、凭据与同步。成员改角色、移除、退出空间、拒绝和撤销邀请仍走原路由守卫。单独启用 Phase 2 时，超管保留兜底建号入口。UAA 模式只允许适配层建号，已有本地超管仍可使用本地密码。
+- UAA 模式需要同时设置 `ZHIXUN_POLICY_ENABLED=true` 和 `ZHIXUN_UAA_ENABLED=true`。必填项为 `ZHIXUN_UAA_ISSUER`、`ZHIXUN_UAA_CLIENT_ID`、`ZHIXUN_UAA_CLIENT_SECRET`、`ZHIXUN_UAA_REDIRECT_URI`。回调地址与 UAA 注册值和浏览器访问的 WeKnora 回调地址一致。部署使用 HTTPS，UAA 发现文档的端点与 issuer 同源。超管通过现有 `WEKNORA_TENANT_ENABLE_CROSS_TENANT_ACCESS=true` 开启跨租户切换。
+- 可选项为 `ZHIXUN_UAA_CLIENT_AUTH_METHOD`（默认 `client_secret_basic`，也支持 `client_secret_post`）、`ZHIXUN_UAA_PROJECT_NAME`、`ZHIXUN_UAA_LOGIN_TEXT`（默认“统一认证登录”）、`ZHIXUN_UAA_TENANT_ADMIN_ROLE`（默认 `weknora_tenant_admin`）和 `ZHIXUN_UAA_PLATFORM_TENANT_NAME`（默认“智询平台”）。项目角色由客户端所属 UAA 项目决定。
+- UAA 两种登录都通过 userinfo 按 `sub` 绑定。平台超管同步两个管理标志，并以 Admin 身份进入当前租户。其他用户按项目角色映射为 Admin 或 Viewer。纯平台超管使用平台租户，失去 UAA 租户的普通用户进入无租户会话，旧成员关系停用。用户、租户、角色和 WeKnora 会话写入同一事务。生产 UAA 当前将 MFA 拒绝和错误密码都返回为 `invalid_grant`，两者共用凭据错误。适配层收到明确的 `mfa_required` 才显示统一认证提示。
+- PostgreSQL 迁移为 `000138_zx_uaa`，回滚删除适配层的绑定、映射与角色记录。合并上游后复核挂钩、路由覆盖测试与迁移序号。
 
 ## 9. 风险与开放问题
 

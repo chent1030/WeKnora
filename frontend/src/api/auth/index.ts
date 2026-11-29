@@ -65,6 +65,7 @@ export interface OIDCConfigResponse {
   success: boolean
   enabled: boolean
   provider_display_name?: string
+  login_text?: string // zhixun hook: literal UAA login button label
   message?: string
 }
 

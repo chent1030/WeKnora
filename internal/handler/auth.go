@@ -21,6 +21,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	secutils "github.com/Tencent/WeKnora/internal/utils"
+	"github.com/Tencent/WeKnora/internal/zhixun"
 )
 
 var liteSetupToken string
@@ -93,6 +94,9 @@ func NewAuthHandler(configInfo *config.Config,
 // Centralised here so /auth/register and /auth/config stay in lock-step —
 // otherwise a SystemAdmin's UI edit could affect one path and not the other.
 func (h *AuthHandler) resolveRegistrationMode(ctx context.Context) string {
+	if zhixun.PolicyEnabled() { // zhixun hook: align registration advertisement with the policy gate.
+		return config.AuthRegistrationModeInviteOnly
+	}
 	// cfg-derived default: empty is impossible after applyAuthAndTenantDefaults,
 	// but be defensive in case AuthHandler was constructed before that ran
 	// (the NewAuthHandler guard already logged in that case).
@@ -263,7 +267,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	logger.Info(ctx, "Start user login")
 
 	var req types.LoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindZhixunLogin(c, &req); err != nil { // zhixun hook: accept UAA usernames on the existing login API.
 		logger.Error(ctx, "Failed to parse login request parameters", err)
 		appErr := errors.NewValidationError("Invalid login parameters").WithDetails(err.Error())
 		c.Error(appErr)

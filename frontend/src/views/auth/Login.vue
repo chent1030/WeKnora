@@ -201,9 +201,10 @@
           <div class="form-content">
             <t-form ref="formRef" :data="formData" :rules="formRules" @submit="handleLogin" layout="vertical"
               label-align="top">
-              <t-form-item :label="$t('auth.email')" name="email">
-                <t-input v-model="formData.email" :placeholder="$t('auth.emailPlaceholder')" type="text"
-                  autocomplete="email" size="large" :disabled="loading" />
+              <!-- zhixun hook: UAA accepts usernames and emails in the existing login form. -->
+              <t-form-item :label="uaaLoginText ? [$t('auth.username'), $t('auth.email')].join(' / ') : $t('auth.email')" name="email">
+                <t-input v-model="formData.email" :placeholder="uaaLoginText ? undefined : $t('auth.emailPlaceholder')" type="text"
+                  :autocomplete="uaaLoginText ? 'username' : 'email'" size="large" :disabled="loading" />
               </t-form-item>
 
               <t-form-item :label="$t('auth.password')" name="password">
@@ -416,6 +417,7 @@ const isRegisterMode = ref(false)
 const showLanguageMenu = ref(false)
 const oidcEnabled = ref(false)
 const oidcProviderName = ref('')
+const uaaLoginText = ref('') // zhixun hook: track UAA mode and its button label.
 // Wait for configuration before showing a registration entry.
 const registrationMode = ref('')
 const registrationEnabled = computed(() => canRegister(registrationMode.value, !!inviteLookup.value))
@@ -443,6 +445,7 @@ const languageOptions = [
 
 const currentLanguage = computed(() => locale.value)
 const oidcLoginText = computed(() => {
+  if (uaaLoginText.value) return uaaLoginText.value // zhixun hook: display the configured label verbatim.
   if (oidcProviderName.value) {
     return t('auth.oidcLoginWithProvider', { provider: oidcProviderName.value })
   }
@@ -467,13 +470,16 @@ const registerData = reactive<{ [key: string]: any }>({
 // Login form validation rules
 const formRules = computed(() => ({
   email: [
-    { required: true, message: t('auth.emailRequired'), type: 'error' },
-    { email: true, message: t('auth.emailInvalid'), type: 'error' }
+    // zhixun hook: let UAA validate its own login identifier and password.
+    { required: true, message: t(uaaLoginText.value ? 'auth.usernameRequired' : 'auth.emailRequired'), type: 'error' },
+    ...(uaaLoginText.value ? [] : [{ email: true, message: t('auth.emailInvalid'), type: 'error' as const }])
   ],
   password: [
     { required: true, message: t('auth.passwordRequired'), type: 'error' },
-    { min: 8, message: t('auth.passwordMinLength'), type: 'error' },
-    { max: 32, message: t('auth.passwordMaxLength'), type: 'error' }
+    ...(uaaLoginText.value ? [] : [
+      { min: 8, message: t('auth.passwordMinLength'), type: 'error' as const },
+      { max: 32, message: t('auth.passwordMaxLength'), type: 'error' as const }
+    ])
   ],
 }))
 
@@ -612,9 +618,11 @@ const loadOIDCConfig = async () => {
     const response = await getOIDCConfig()
     oidcEnabled.value = !!response.success && !!response.enabled
     oidcProviderName.value = response.provider_display_name || ''
+    uaaLoginText.value = oidcEnabled.value ? response.login_text || '' : '' // zhixun hook: load the UAA UI settings.
   } catch {
     oidcEnabled.value = false
     oidcProviderName.value = ''
+    uaaLoginText.value = '' // zhixun hook: clear UAA UI settings on config failure.
   }
 }
 

@@ -123,14 +123,14 @@ func NewUserService(
 	memberService interfaces.TenantMemberService,
 	systemSettingSvc interfaces.SystemSettingService,
 ) interfaces.UserService {
-	return &userService{
+	return zhixunUserService(&userService{ // zhixun hook: select the UAA auth adapter when enabled.
 		userRepo:         userRepo,
 		tokenRepo:        tokenRepo,
 		tenantService:    tenantService,
 		memberService:    memberService,
 		config:           configInfo,
 		systemSettingSvc: systemSettingSvc,
-	}
+	})
 }
 
 func (s *userService) complexPasswordEnabled(ctx context.Context) bool {
@@ -1219,6 +1219,7 @@ func (s *userService) generateTokensForTenant(
 		"type":      "access",
 	}
 
+	zhixunSetJWTID(user, accessClaims) // zhixun hook: make UAA access tokens unique across same-second revocation.
 	accessTokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, accessClaims)
 	accessToken, err = accessTokenObj.SignedString([]byte(getJwtSecret()))
 	if err != nil {
@@ -1233,6 +1234,7 @@ func (s *userService) generateTokensForTenant(
 		"type":    "refresh",
 	}
 
+	zhixunSetJWTID(user, refreshClaims) // zhixun hook: make UAA refresh tokens unique across same-second revocation.
 	refreshTokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims)
 	refreshToken, err = refreshTokenObj.SignedString([]byte(getJwtSecret()))
 	if err != nil {

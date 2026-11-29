@@ -15,6 +15,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
+	"github.com/Tencent/WeKnora/internal/zhixun"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -839,7 +840,7 @@ func resolveTenantRole(
 	//    允许自动晋升为 Owner。跨空间 switch / JWT 指向他人空间的场景一律不进入此分支，
 	//    防止越权获得他人空间的 Owner 权限。
 	isHomeTenant := !crossTenantSwitch && targetTenantID == user.TenantID
-	if isHomeTenant {
+	if isHomeTenant && !zhixun.PolicyEnabled() { // zhixun hook: prevent orphan-tenant Owner grants.
 		hasAny, anyErr := memberService.HasAnyMembers(ctx, targetTenantID)
 		if anyErr == nil && !hasAny {
 			if _, e := memberService.AddMember(

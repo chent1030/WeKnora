@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/utils"
+	"github.com/Tencent/WeKnora/internal/zhixun"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
@@ -313,6 +314,9 @@ type TenantConfig struct {
 // fail-open (legacy behaviour) should keep their own `cfg != nil`
 // short-circuit before invoking this helper.
 func (t *TenantConfig) IsRBACEnforced() bool {
+	if zhixun.UAAEnabled() { // zhixun hook: enforce UAA-synchronized memberships and roles.
+		return true
+	}
 	if t == nil || t.EnableRBAC == nil {
 		return true
 	}
