@@ -136,3 +136,21 @@ UAA(`uaa/uaa-go`)事实:
 | 6 | 全量验证与合并清单复核 | Claude 审查 |
 
 Codex 可用(`gpt-6.x` 系列,已通过 `orchestrator_capabilities` 确认)。每阶段由我先写任务简报,派发后由我审查结果。
+
+## 11. Phase 0 结论与设计调整(已核验,详见 `phase0-findings.md`)
+
+Claude 复核了下列关键结论的代码证据(`user.go:1910-1941`、`routes_auth_tenant.go:88`、`tenant.go:1342-1363`、`routes_agent.go:291-297`、`embed_channel.go:801-814`)。
+
+1. **超管逐租户配置可行。** 超管凭 `X-Tenant-ID` 切入任意租户需要 `CanAccessAllTenants=true`,它与 `IsSystemAdmin` 是**两个独立标志**。UAA `platform_admin` 登录时两个标志都要置位。
+2. **平台级共享只有模型与 MCP 的 `is_builtin`**,且没有通用的 HTTP 创建入口(内置模型由部署 YAML 加载;内置 MCP 服务层禁止修改)。网页搜索、向量库、存储后端、沙箱、WeKnora Cloud 全部按租户隔离。结论:这些配置由超管切入各租户后配置(与你"超管可以配置当前租户是否开启沙箱"的决定一致),不新增"平台级默认配置"机制。
+3. **共享智能体运行在来源租户的资源上**(来源租户的模型、MCP、知识库、沙箱配置)。所以平台智能体放在平台租户里,超管只需在平台租户配置一次;消费租户无需任何配置即可使用。
+4. **R4 路由做法确定**:用一个新增中间件按"方法+路径"拦截,覆盖 `phase0-findings.md` 表 T1 中标"是"的路由。数据源、IM、嵌入渠道、MCP endpoint、MCP 工具审批、沙箱技能安装保留租户管理员权限(属租户业务,且是 R5 "技能创建"所需)。**特例**:`PUT /tenants/kv/:key` 的 `web-search-config / parser-engine-config / storage-engine-config` 三个 key 也必须拦截,否则租户管理员可绕过;`POST /system/docreader/reconnect` 改的是进程级共享客户端,优先提升。
+5. **R1 必须覆盖 OIDC 旁路**:上游 `LoginWithOIDC` 首次登录会调用 `Register` 自动建号,**不检查 `registration_mode`**。因此仅关闭注册接口不够,账号创建必须收敛到 `zhixun` 适配层这一个入口。T1 之外还要拦截的入口见 findings Q6。
+6. **功能开关语义**:`FeatureEnabled` 必须按**调用者租户**(`CallerFromContext`)评估,而不是执行租户,否则共享智能体会按来源租户判断。挂钩点:沙箱 `session_sandbox_pin.go:283`、网页搜索 `agent_service.go:1479` 与 `chat_pipeline/search.go:703`、MCP `agent_service.go:535`、向量库 `retriever/factory.go:147,175`。**没有单点能覆盖全部路径**,每类能力 2~3 处挂钩,已计入合并挂钩清单。
+7. **已发现的上游问题**:`GET /embed-channels/:id` 对 Viewer 返回发布 token(列表不返回)。属于凭据泄露,建议把该路由守卫提升为 Admin(一行改动)。
+
+### 待你决策(影响后续阶段)
+
+- **D1 成员管理权威**:UAA 是身份与租户成员的唯一权威后,WeKnora 内的"添加成员/邀请成员/邀请链接"是否关闭?建议关闭,租户成员与角色每次登录从 UAA 同步,避免两处不一致。
+- **D2 复制平台智能体的局限**:租户复制出的智能体归本租户,会改用**本租户**的模型、MCP、沙箱,而平台智能体引用的**平台租户知识库在复制后不可用**。建议:复制时清空知识库引用,租户管理员自行挂接本租户知识库;模型和 MCP 依赖超管配置的内置项。
+- **D3 embed 详情接口**:是否按第 7 点修复(新增一处挂钩)。
