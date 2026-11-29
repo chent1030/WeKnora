@@ -1,0 +1,138 @@
+# 智询(WeKnora 定制)设计方案
+
+状态:**待评审**,评审通过前不开发。基线:WeKnora 0.9.1(Unreleased)。
+本文放在 `docs/zhixun/` 新目录,不与上游文件冲突。
+
+## 1. 目标与硬约束
+
+1. 不改变 WeKnora 现有代码结构;上游更新可直接合并。
+2. 所有定制代码集中在带 `zhixun`/`zx_` 前缀的**新增文件**中;对上游原文件只允许"一行级挂钩"改动,并登记在 §8 的挂钩清单里。
+3. 只改用户可见文案与资源,不改 Go 模块名、包名、API 路径、代码标识符。
+
+## 2. 现状核实(代码事实)
+
+| 事实 | 位置 |
+|---|---|
+| 已有 `auth.registration_mode`(self_serve / invite_only / invite_register)和 `DISABLE_REGISTRATION` | `internal/config/config.go:344-376`, `internal/handler/auth.go:91` |
+| 已有 OIDC:`oidc_auth` 配置、PKCE、回调;按 **email** 查用户,没有则自动创建;**不读取任何角色** | `internal/application/service/user.go:547-628` |
+| 已有超级管理员:`User.IsSystemAdmin`,守卫 `g.SystemAdmin()`,路由组 `/system/admin/*` | `internal/router/rbac.go:438`, `routes_auth_tenant.go:305` |
+| 租户角色 owner/admin/contributor/viewer | `internal/types/tenant_member.go` |
+| 配置类路由(模型、沙箱、MCP、网页搜索、向量库、存储)当前是租户 `g.Admin()` 级;**模型、MCP 已有 `is_builtin` 概念("所有空间可见",仅 SystemAdmin 可改)** | `internal/router/routes_infra.go`, `types/model.go:242`, `types/mcp.go:46` |
+| 智能体 `CustomAgent` 主键 (ID, TenantID);跨租户共享走 **Organization(组织)** 机制 `AgentShare` | `types/custom_agent.go`, `service/agent_share.go` |
+| 登录页已有 OIDC 按钮,由 `oidcEnabled` 控制 | `frontend/src/views/auth/Login.vue:228` |
+
+UAA(`uaa/uaa-go`)事实:
+- 标准 OIDC:discovery、`/oauth/authorize|token|userinfo|jwks.json|end_session`,强制 PKCE S256,scope 仅 `openid`。
+- 已有声明:`sub,name,preferred_username,email,tenant_id,membership_id,employee_id,platform_admin`。**无角色声明;`email` 可能为空。**
+- 租户成员角色固定 4 个(`tenant_admin/auditor/user_manager/member`),无"质量经理"。
+- 已有 `management.project_roles` + `project_members.role_keys`(迁移 096),可建"质量经理"等角色,但未输出到令牌。
+- `grant_types_supported` 含 `password`。
+
+## 3. 总体架构
+
+```
+浏览器 ──(A) 点击 UAA 登录 ──────────► UAA /oauth/authorize ─┐
+   │                                                          │ code
+   └─(B) 账号密码 ► WeKnora /auth/login ─► UAA password grant ─┤
+                                                              ▼
+                         WeKnora zhixun/uaa 适配层:取 userinfo
+                         ├ 身份:按 UAA sub 绑定本地用户(无则创建)
+                         ├ 租户:UAA tenant_id → WeKnora 租户(无则创建)
+                         ├ 租户角色:tenant_admin → admin,其余 → viewer/contributor(待定)
+                         ├ 超管:platform_admin → IsSystemAdmin
+                         └ 业务角色:userinfo.roles → 同步到 zx_user_roles(每次登录刷新)
+```
+
+两种登录入口(A、B)汇入同一个适配层,身份只有 UAA 一个来源,WeKnora 不保存本地密码。
+
+## 4. 逐需求设计
+
+### R1 去除自主注册
+- 配置:`registration_mode=invite_only` + 关闭 `DISABLE_REGISTRATION` 相关入口。
+- 路由层:新增 `zhixun` 中间件,直接拒绝 `/auth/register`、`/auth/register-by-invite` 及租户邀请注册类入口(返回 403)。账号只在 UAA 创建。
+- 前端:`registrationPolicy.ts` 已按配置隐藏入口,通过 `/auth/config` 返回值生效,验证即可,无需改动。
+
+### R2 UAA 登录(两种方式并存)
+- A:复用现有 OIDC。需要 UAA 注册一个 WeKnora OAuth 客户端(授权码 + PKCE)。因 UAA `email` 可能为空且 WeKnora 强制要求 email,**不改上游 OIDC 函数**,而由适配层按 `sub` 绑定(新表 `zx_external_identities(provider, subject, user_id)`)。
+- B:`/auth/login` 增加一个挂钩:`zhixun.uaa.enabled=true` 时,把凭据转给 UAA password grant,成功后走适配层。
+- 本地超管兜底:保留一个本地账号,仅 `IsSystemAdmin` 可用本地密码登录,其余用户的本地密码登录一律拒绝。
+
+### R3 角色分配智能体 + 非角色智能体需申请
+- 角色来源:UAA 项目角色。由**平台管理员在 UAA 管理端自行创建公共角色**(UAA 已具备此能力,见 §6),不需要开发;userinfo 增加 `roles` 声明(见 §6)。
+- **每个角色拥有各自不同的智能体集合**:授权表以 `role_key` 为键,同一智能体可授权给多个角色,不同角色互不影响;用户持有多个角色时取并集。
+- 智能体归属:超管在"平台租户"内维护平台智能体。
+- 授权表 `zx_role_agent_grants(role_key, agent_id, source_tenant_id)`:超管维护。
+- 申请表 `zx_agent_access_requests(user_id, agent_id, status, reason, reviewer, ...)`:用户对无权限的平台智能体发起申请,**超管审批**,通过后写入 `zx_user_agent_grants`。
+- 判定:用户可用某平台智能体 = 持有授权角色 OR 有已通过的个人授权。
+- **接入点待 Phase 0 验证**:优先复用现有 Organization + `AgentShare`(把 UAA 角色同步为组织成员,智能体共享给组织),这样现有的列表、运行时校验、KB 范围限制都不用动;若组织模型表达不了,再回退到在 `GetSharedAgentForTenant` 前加一个新增的判定函数。
+
+### R4 配置项仅超管
+- 新增 `zhixun` 路由守卫:把模型、沙箱配置、MCP 服务、网页搜索、向量库、存储后端、解析器检查、初始化、WeKnora Cloud 等路由的**写操作**从 `g.Admin()` 提升为 `g.SystemAdmin()`;读操作保持不变,以便租户使用。
+- 做法:不逐个改 handler,在 `internal/router` 之外新增一个中间件,按"方法 + 路径前缀"白名单拦截,并在 `router.go` 加一行挂载。路径清单见 §9 表 T1,Phase 0 逐条核对。
+- 知识库、租户内智能体、技能不属于配置项,不受影响。
+- **租户级功能开关**(已确认):超管可按租户配置是否开启沙箱、网页搜索、MCP、向量库等能力。新增表 `zx_tenant_feature_policies(tenant_id, feature, enabled)`,仅超管可写;租户内成员和管理员只读。运行时在功能入口处(沙箱执行、工具加载等)检查开关,默认值由超管设定的全局默认决定。这些检查点需要在上游代码里加挂钩,Phase 0 逐项定位,尽量集中在一个 `zhixun.FeatureEnabled(ctx, feature)` 函数上,原文件只加调用。
+
+### R5 租户管理员边界
+- 租户管理员(WeKnora `admin`/`owner`)可:改造本租户智能体、创建技能、管理知识库,**仅本租户生效**(WeKnora 已按 tenant_id 隔离)。
+- 不可:新增或修改模型、MCP、沙箱、存储等(R4)。智能体只能引用超管已配置的**内置**模型/MCP。
+- 平台智能体:租户管理员选择"复制到本租户",复制出的智能体归本租户,可自由改造;平台原件只读。
+- 技能含沙箱代码执行,安全边界依赖超管配置的沙箱;Phase 0 复核技能在租户间是否隔离。
+
+### R6 品牌
+- 名称"智询":`frontend/index.html` 标题与描述、i18n 语言包中可见的"WeKnora"文案、登录页、欢迎语。**不改** `localStorage` 键 `WeKnora_theme`(改了会重置主题偏好,且是上游标识符)。
+- LOGO:纯图标 SVG。创意:对话气泡内嵌问号,问号下点处理成放大镜,对应"智"+"询"。主色碧青 `#41B5C2`,深色 `#1F7A85`,浅底 `#E6F6F8`(`AGENTS.md` 中 `ai/` 产品线色板)。出 2~3 版供选,选定后覆盖 `frontend/public` 与 `frontend/src/assets` 中的 logo 资源和 favicon。
+
+## 5. 数据模型(全部新增表,不改上游表)
+
+`zx_external_identities`、`zx_user_roles`、`zx_role_agent_grants`、`zx_agent_access_requests`、`zx_user_agent_grants`、`zx_tenant_feature_policies`。
+迁移文件放 `migrations/versioned/` 末尾新序号(当前最新 000137),文件名带 `zx_`,**仅 PostgreSQL**(不支持 Lite,见 §9)。上游新增迁移时序号可能冲突,**合并时需重排序号**,已记入 §8。
+
+## 6. UAA 侧改动(`uaa/uaa-go`)
+
+**UAA 已具备"自建角色"能力,无需开发**:`POST /v1/projects/{id}/roles`(增删改查角色),管理端 `uaa-admin/src/api/projects.ts` 已有对应调用;用户与角色的绑定用 `management.user_grants`(迁移 097:org、project、user、`role_keys`),`project_grants`(迁移 111)可把项目角色授予其他租户。
+
+"公共角色"做法:平台管理员在**平台自己的组织**下建一个"智询"项目,在其中创建角色(质量经理等),再通过项目授权(project grants)开放给各租户,各租户的管理员给本租户用户分配角色。
+
+需要开发的只有:
+1. userinfo 增加 `roles` 声明:取自用户在"智询"项目下 `user_grants.role_keys`(state=active)。注意 `projects.project_role_assertion` 开关已存在但**令牌侧并未实现**,应让声明受此开关控制。
+2. 注册 WeKnora 的 OAuth 客户端,允许 password 授权,回调地址指向 WeKnora。
+3. `email` 为空时的处理(WeKnora 不依赖,按 `sub` 绑定)。
+4. 待 Phase 1 核实:`user_grants` 与 `project_members` 的语义差异,以及公共项目角色能否被其他租户的 `user_grants` 引用(依赖 `project_grants`)。
+
+## 7. 测试与验收
+
+- 每条行为改动先写失败测试(TDD),Go 侧用现有 `*_test.go` 风格。
+- 必测:注册入口全部 403;UAA 两种登录均得到相同用户;`platform_admin` 才是超管;非超管写配置 403 而读 200;租户 A 管理员改造智能体不影响租户 B;无角色用户访问平台智能体 403,申请通过后 200。
+- 验收命令:`go test ./internal/...`(受影响包)、前端 `npm run build` 与相关测试。
+
+## 8. 上游合并策略
+
+- 新增文件前缀 `zhixun`/`zx_`;**挂钩清单**(对上游原文件的全部改动,开发中持续维护):
+  1. `internal/router/router.go`:挂载中间件(1 行)。
+  2. `internal/handler/auth.go` 或 `routes_auth_tenant.go`:登录挂钩(1~3 行)。
+  3. `frontend/index.html`、i18n 语言包、logo 资源:品牌(文案和资源)。
+  4. 依赖注入 `internal/container`:注册新服务(若需要)。
+- 每次上游合并后只需检查这份清单,并重排 `zx_` 迁移序号。
+- 前提:**先把当前 WeKnora 原样提交为基线**(尚未执行,等你同意)。
+
+## 9. 风险与开放问题
+
+1. **租户级配置与"仅超管配置"的冲突**:模型和 MCP 有内置机制,可由超管一处配置、全租户可见;但网页搜索、向量库、存储后端、沙箱是否也有平台级共享,尚未核实。若没有,超管只能逐租户配置。Phase 0 先出清单(表 T1),再定是否需要新增"平台级默认配置"。
+2. **password grant 的取舍**:OAuth 2.1 已弃用它,并且绕过 UAA 的 MFA 和登录策略页。如果 UAA 租户启用了 MFA,方式 B 登不进去。建议:启用 MFA 的用户只能走方式 A。需你确认。
+3. **租户角色映射**:UAA `tenant_admin` → WeKnora `admin`,其余映射到 `contributor` 还是 `viewer`?按"只能使用"的要求,建议 `viewer`。
+4. **Lite 模式不支持**:Lite 是单空间、免注册、零依赖的单机版,没有共享空间与多租户(`docs/LITE.md`),与"多租户 + 角色 + 申请审批"不兼容。结论:只做标准版,迁移只写 PostgreSQL 一套。
+5. 技能的租户隔离、技能沙箱执行的风险,Phase 0 核验。
+
+## 10. 交付阶段与分工
+
+| 阶段 | 内容 | 执行 |
+|---|---|---|
+| 0 | 基线提交;核验 §9 风险 1/5,产出表 T1 | Claude |
+| 1 | UAA 侧:userinfo roles、客户端、角色数据 | Codex |
+| 2 | R1 + R4(中间件与守卫)+ 测试 | Codex |
+| 3 | R2 适配层与登录挂钩 + 测试 | Codex |
+| 4 | R3 授权表、申请审批、接入点 + 测试 | Codex |
+| 5 | R6 品牌与 LOGO | Claude 出图,Codex 替换 |
+| 6 | 全量验证与合并清单复核 | Claude 审查 |
+
+Codex 可用(`gpt-6.x` 系列,已通过 `orchestrator_capabilities` 确认)。每阶段由我先写任务简报,派发后由我审查结果。
