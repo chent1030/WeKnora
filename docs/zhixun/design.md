@@ -107,13 +107,17 @@ UAA(`uaa/uaa-go`)事实:
 
 ## 8. 上游合并策略
 
-- 新增文件前缀 `zhixun`/`zx_`;**挂钩清单**(对上游原文件的全部改动,开发中持续维护):
-  1. `internal/router/router.go`:挂载中间件(1 行)。
-  2. `internal/handler/auth.go` 或 `routes_auth_tenant.go`:登录挂钩(1~3 行)。
-  3. `frontend/index.html`、i18n 语言包、logo 资源:品牌(文案和资源)。
-  4. 依赖注入 `internal/container`:注册新服务(若需要)。
-- 每次上游合并后只需检查这份清单,并重排 `zx_` 迁移序号。
-- 前提:**先把当前 WeKnora 原样提交为基线**(尚未执行,等你同意)。
+- 新增文件使用 `zhixun` 或 `zx_` 前缀。以下挂钩清单记录 Phase 2 已落地的上游文件改动。
+
+  | 文件 | 作用 |
+  |---|---|
+  | `internal/router/router.go:212` | 在 Auth 前挂载注册和成员新增拦截，覆盖匿名注册与邀请注册。 |
+  | `internal/router/router.go:265` | 在 API-key 能力校验后挂载 R4 和 D3，按 HTTP 方法与 Gin 路由模板精确匹配。 |
+  | `internal/application/service/user.go:584` | 在旧 OIDC 首次登录自动建号前检查策略，沿用回调现有的错误重定向。 |
+
+- 标准版部署设置 `ZHIXUN_POLICY_ENABLED=true` 启用 Phase 2，默认关闭。前端继续读取 `/auth/config`，部署仍需设置现有的 `registration_mode=invite_only`。R4 要求用户具有 `IsSystemAdmin`，其中已通过租户访问校验的超管在当前受保护请求内具备操作所需的 Admin 权限。D3 对登录用户强制执行 Admin 门槛，API key 继续按上游声明的渠道能力校验。
+- 数据源按 T1 提升凭据验证、连接验证和资源上级查询，租户 Admin 可继续维护数据源、凭据与同步。成员改角色、移除、退出空间、拒绝和撤销邀请仍走原路由守卫。超管保留兜底建号入口。
+- 后续合并项包括 UAA 登录挂钩、品牌资源与需要的依赖注入。合并上游后复核挂钩和路由覆盖测试，并在引入 `zx_` 迁移后检查序号。
 
 ## 9. 风险与开放问题
 

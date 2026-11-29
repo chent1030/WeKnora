@@ -581,6 +581,9 @@ func (s *userService) LoginWithOIDC(
 	}
 	isNewUser := false
 	if isUserLookupNotFound(err) || user == nil {
+		if err := zhixunOIDCProvisioningError(); err != nil { // zhixun hook: reject legacy first-login account provisioning.
+			return nil, err
+		}
 		user, err = s.provisionOIDCUser(ctx, userInfo, provisioning)
 		if err != nil {
 			return nil, err
