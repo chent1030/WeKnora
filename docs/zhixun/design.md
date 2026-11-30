@@ -107,12 +107,12 @@ UAA(`uaa/uaa-go`)事实:
 
 ## 8. 上游合并策略
 
-- 新增文件使用 `zhixun` 或 `zx_` 前缀。以下挂钩清单记录 Phase 2 和 Phase 3 已落地的上游文件改动。
+- 新增文件使用 `zhixun` 或 `zx_` 前缀。以下挂钩清单记录 Phase 2 至 Phase 4 已落地的上游文件改动。
 
   | 文件 | 作用 |
   |---|---|
-  | `internal/router/router.go:212` | 在 Auth 前挂载注册和成员新增拦截，覆盖匿名注册与邀请注册。 |
-  | `internal/router/router.go:265` | 在 API-key 能力校验后挂载 R4 和 D3，按 HTTP 方法与 Gin 路由模板精确匹配。 |
+  | `internal/router/router.go:213` | 在 Auth 前挂载注册和成员新增拦截，覆盖匿名注册与邀请注册。 |
+  | `internal/router/router.go:266` | 在 API-key 能力校验后挂载 R4 和 D3，按 HTTP 方法与 Gin 路由模板精确匹配。 |
   | `internal/application/service/user.go:584` | 在旧 OIDC 首次登录自动建号前检查策略，沿用回调现有的错误重定向。 |
   | `internal/application/service/user.go` 的 `NewUserService` | 双开关启用时包装上游服务。原 OIDC handler 保留 state 签名检查、nonce 和 PKCE cookie 校验，回调通过原服务接口进入适配层。 |
   | `internal/application/service/user.go` 的 `generateTokensForTenant` | 为 UAA 用户签发的 access 和 refresh JWT 加入唯一 ID，使同秒换签和撤销独立生效。 |
@@ -123,6 +123,37 @@ UAA(`uaa/uaa-go`)事实:
   | `internal/middleware/auth.go` 的 `resolveTenantRole` | 智询策略关闭孤儿租户 Owner 自愈。 |
   | `internal/middleware/logger.go` 的 `skipsBodyLogging` | UAA 登录路径仅记录访问元数据，省略请求和响应体。 |
   | `frontend/src/api/auth/index.ts` 和 `frontend/src/views/auth/Login.vue` | 接收并显示 `login_text`，启用 UAA 时允许用户名和邮箱。 |
+  | `internal/container/container.go:274` | 注入 PostgreSQL 平台智能体授权服务。 |
+  | `internal/router/router.go:180` | 向会话、问答和票据路由提供平台授权服务。 |
+  | `internal/router/router.go:267` | 在认证后限制平台空间业务路由的主体。 |
+  | `internal/router/router.go:334` | 注册平台目录、申请和超管接口。 |
+  | `internal/application/service/agent_share.go:115` | 保存可选的平台智能体授权服务。 |
+  | `internal/application/service/agent_share.go:206` | 拒绝向组织分享平台智能体。 |
+  | `internal/application/service/agent_share.go:328` | 组织共享记录移除平台条目。 |
+  | `internal/application/service/agent_share.go:337`, `internal/application/service/agent_share.go:406`, `internal/application/service/agent_share.go:463` | 普通共享列表、单组织及多组织列表移除平台条目。 |
+  | `internal/application/service/agent_share.go:536` | 跨租户单件解析优先检查平台发布状态和用户授权。 |
+  | `internal/handler/organization.go:1585` | `GET /shared-agents` 合并已授权的最少字段目录项。 |
+  | `internal/handler/session/qa.go:296` | 显式选择不可用的平台智能体时中止问答。 |
+  | `internal/handler/session/qa.go:687` | 限制平台空间的自有智能体调用。 |
+  | `internal/handler/session/qa.go:791` | 为沙箱检查传递服务端解析的问答智能体。 |
+  | `internal/application/access/knowledgebase.go:127` | `ResolveKB` 禁止通过平台智能体授权直接读取知识库。 |
+  | `internal/application/access/files.go:247` | 限制通过问答引用打开平台知识库原文件。 |
+  | `internal/handler/shared_agent_access.go:49` | 限制共享智能体的知识库、文档、技能及 MCP 选择器。 |
+  | `internal/application/service/message_suggestion.go:79` | 自动生成和重新生成追问前复查平台授权。 |
+  | `internal/handler/message_suggestion.go:141` | 将撤权后的追问生成拒绝返回为 403。 |
+  | `internal/application/service/session_sandbox_pin.go:139` | 核对并发请求选定的最终沙箱配置。 |
+  | `internal/application/service/session_sandbox_pin.go:297` | 开始新执行前复查沙箱所属平台智能体的授权。 |
+  | `internal/application/service/session_sandbox_pin.go:320` | 读取已有沙箱分配时验证授权。 |
+  | `internal/application/service/session_sandbox_pin.go:336` | 对旧会话保存的沙箱绑定执行同样的检查。 |
+  | `internal/handler/session/sandbox_terminal_ws.go:188` | 限制平台沙箱的新终端连接。 |
+  | `internal/handler/session/sandbox_desktop_ws.go:196` | 限制平台沙箱的新桌面连接。 |
+  | `internal/handler/auth.go:873` | 标准版启用时向前端提供平台智能体功能标志。 |
+  | `frontend/src/views/agent/AgentList.vue:14` | 挂载申请入口和超管审批链接。 |
+  | `frontend/src/views/agent/AgentList.vue:202`, `frontend/src/views/agent/AgentList.vue:203` | 隐藏平台条目的空间级停用操作。 |
+  | `frontend/src/views/agent/AgentList.vue:689` | 隐藏平台智能体私有配置面板。 |
+  | `frontend/src/views/agent/AgentList.vue:740` | 引入智询申请组件。 |
+  | `frontend/src/views/agent/AgentList.vue:741` | 引入平台目录条目标识判断。 |
+  | `frontend/src/router/index.ts:200` | 注册超管审批页。 |
 
 - 标准版部署设置 `ZHIXUN_POLICY_ENABLED=true` 启用 Phase 2，默认关闭。前端继续读取 `/auth/config`，策略启用时返回 `registration_mode=invite_only`。R4 要求用户具有 `IsSystemAdmin`，其中已通过租户访问校验的超管在当前受保护请求内具备操作所需的 Admin 权限。D3 对登录用户强制执行 Admin 门槛，API key 继续按上游声明的渠道能力校验。
 - 数据源按 T1 提升凭据验证、连接验证和资源上级查询，租户 Admin 可继续维护数据源、凭据与同步。成员改角色、移除、退出空间、拒绝和撤销邀请仍走原路由守卫。单独启用 Phase 2 时，超管保留兜底建号入口。UAA 模式只允许适配层建号，已有本地超管仍可使用本地密码。
@@ -130,6 +161,8 @@ UAA(`uaa/uaa-go`)事实:
 - 可选项为 `ZHIXUN_UAA_CLIENT_AUTH_METHOD`（默认 `client_secret_basic`，也支持 `client_secret_post`）、`ZHIXUN_UAA_PROJECT_NAME`、`ZHIXUN_UAA_LOGIN_TEXT`（默认“统一认证登录”）、`ZHIXUN_UAA_TENANT_ADMIN_ROLE`（默认 `weknora_tenant_admin`）和 `ZHIXUN_UAA_PLATFORM_TENANT_NAME`（默认“智询平台”）。项目角色由客户端所属 UAA 项目决定。
 - UAA 两种登录都通过 userinfo 按 `sub` 绑定。平台超管同步两个管理标志，并以 Admin 身份进入当前租户。其他用户按项目角色映射为 Admin 或 Viewer。纯平台超管使用平台租户，失去 UAA 租户的普通用户进入无租户会话，旧成员关系停用。用户、租户、角色和 WeKnora 会话写入同一事务。生产 UAA 当前将 MFA 拒绝和错误密码都返回为 `invalid_grant`，两者共用凭据错误。适配层收到明确的 `mfa_required` 才显示统一认证提示。
 - PostgreSQL 迁移为 `000138_zx_uaa`，回滚删除适配层的绑定、映射与角色记录。合并上游后复核挂钩、路由覆盖测试与迁移序号。
+
+- Phase 4 使用 `000139_zx_agent_access`，平台目录、授权接口和验证范围见 [Phase 4 实现](phase4-impl.md)。
 
 ## 9. 风险与开放问题
 
