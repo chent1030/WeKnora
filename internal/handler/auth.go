@@ -865,11 +865,12 @@ func (h *AuthHandler) GetAuthConfig(c *gin.Context) {
 		h.configInfo,
 		h.systemSettingSvc,
 	)
-	c.JSON(http.StatusOK, gin.H{
+	body := gin.H{
 		"success":                  true,
 		"registration_mode":        mode,
 		"complex_password_enabled": complexPasswordEnabled,
-	})
+	}
+	c.JSON(http.StatusOK, zhixunAuthConfig(c, body)) // zhixun hook: expose the platform agent UI capability.
 }
 
 // SwitchTenant godoc

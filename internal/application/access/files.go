@@ -244,7 +244,7 @@ func AuthorizeMessageFile(ctx context.Context, message *types.Message, reference
 			allowed := origins.MessageArtifact
 			scope := types.NewSharedAgentKBScope(agent)
 			for _, kbID := range origins.KnowledgeBaseIDs {
-				if scope.Allows(kbID, owner) && types.AuthorizeTenantAPIKeyKnowledgeBases(ctx, kbID) == nil {
+				if zhixunDirectKBAllowed(ctx, caller, owner) && scope.Allows(kbID, owner) && types.AuthorizeTenantAPIKeyKnowledgeBases(ctx, kbID) == nil { // zhixun hook: protect raw platform KB files linked in replies.
 					allowed = true
 				}
 			}

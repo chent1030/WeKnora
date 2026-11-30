@@ -46,6 +46,9 @@ func resolveSharedAgentForRequest(
 	if agent == nil || agent.TenantID == 0 || (source != 0 && agent.TenantID != source) {
 		return nil, apperrors.NewForbiddenError("no permission for this shared agent")
 	}
+	if !zhixunSharedPickerAllowed(ctx, agent) { // zhixun hook: deny platform knowledge and tool inventory through shared selectors.
+		return nil, apperrors.NewForbiddenError("平台智能体仅支持问答")
+	}
 	return agent, nil
 }
 

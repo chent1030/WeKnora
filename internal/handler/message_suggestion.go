@@ -138,6 +138,8 @@ func (h *MessageSuggestionHandler) RecordEvent(c *gin.Context) {
 
 func (h *MessageSuggestionHandler) writeError(c *gin.Context, err error) {
 	switch {
+	case zhixunSuggestionForbidden(err): // zhixun hook: return 403 for revoked platform follow-up access.
+		c.Error(err)
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		c.Error(apperrors.NewNotFoundError("suggestions not found"))
 	// apperrors.ErrSessionNotFound is a bare errors.New (not wrapping

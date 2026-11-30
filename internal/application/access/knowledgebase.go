@@ -124,7 +124,7 @@ func ResolveKB(ctx context.Context, request KBRequest, kb *types.KnowledgeBase, 
 			return grant(permission)
 		}
 	}
-	if required != types.OrgRoleViewer || agents == nil {
+	if required != types.OrgRoleViewer || agents == nil || !zhixunDirectKBAllowed(ctx, request.Caller, kb.TenantID) { // zhixun hook: platform QA grants never grant direct KB access.
 		return nil, ErrForbidden
 	}
 	if request.AgentID != "" {

@@ -112,6 +112,7 @@ func receiverAgentView(agent *types.CustomAgent) *types.CustomAgent {
 // tenant. callerTenantRole flows through every read path so the 3-D
 // cap (tenant Viewer → at most OrgRoleViewer) lands consistently.
 type agentShareService struct {
+	zhixunAgents          *zhixunPlatformAgents // zhixun hook: optional platform grant service.
 	shareRepo             interfaces.AgentShareRepository
 	disabledRepo          interfaces.TenantDisabledSharedAgentRepository
 	orgRepo               interfaces.OrganizationRepository
@@ -202,6 +203,9 @@ func (s *agentShareService) isAgentWebSearchReady(
 // ShareAgent shares an agent to an organization. Permission is forced to
 // OrgRoleViewer (cross-tenant agent edit is not part of v1).
 func (s *agentShareService) ShareAgent(ctx context.Context, agentID string, orgID string, userID string, tenantID uint64, permission types.OrgMemberRole) (*types.AgentShare, error) {
+	if !s.zhixunOrgShareAllowed(ctx, tenantID) { // zhixun hook: platform agents cannot receive organization grants.
+		return nil, ErrAgentSharePermission
+	}
 	logger.Infof(ctx, "Sharing agent %s to organization %s", agentID, orgID)
 
 	agent, err := s.agentRepo.GetAgentByID(ctx, agentID, tenantID)
@@ -321,13 +325,16 @@ func (s *agentShareService) ListSharesByAgent(
 
 // ListSharesByOrganization lists all agent shares for an organization
 func (s *agentShareService) ListSharesByOrganization(ctx context.Context, orgID string) ([]*types.AgentShare, error) {
-	return s.shareRepo.ListByOrganization(ctx, orgID)
+	return s.zhixunOrgShares(ctx, orgID) // zhixun hook: suppress historical platform organization shares.
 }
 
 // ListSharedAgents lists agents reachable from the caller's tenant.
 func (s *agentShareService) ListSharedAgents(ctx context.Context, tenantID uint64, callerTenantRole types.TenantRole) ([]*types.SharedAgentInfo, error) {
 	shares, err := s.shareRepo.ListSharedAgentsForTenant(ctx, tenantID)
 	if err != nil {
+		return nil, err
+	}
+	if shares, err = s.zhixunFilterOrgShares(ctx, shares); err != nil { // zhixun hook: filter historical platform organization shares.
 		return nil, err
 	}
 
@@ -396,6 +403,9 @@ func (s *agentShareService) ListSharedAgentsInOrganization(ctx context.Context, 
 	if err != nil {
 		return nil, err
 	}
+	if shares, err = s.zhixunFilterOrgShares(ctx, shares); err != nil { // zhixun hook: filter historical platform organization shares.
+		return nil, err
+	}
 
 	result := make([]*types.OrganizationSharedAgentItem, 0, len(shares))
 	webSearchReadyCache := make(map[string]bool)
@@ -448,6 +458,9 @@ func (s *agentShareService) ListSharedAgentsInOrganizations(ctx context.Context,
 	}
 	shares, err := s.shareRepo.ListByOrganizations(ctx, orgIDs)
 	if err != nil {
+		return nil, err
+	}
+	if shares, err = s.zhixunFilterOrgShares(ctx, shares); err != nil { // zhixun hook: filter historical platform organization shares.
 		return nil, err
 	}
 	byOrg := make(map[string][]*types.AgentShare)
@@ -519,6 +532,9 @@ func (s *agentShareService) GetSharedAgentForTenant(
 ) (*types.CustomAgent, error) {
 	if agentID == "" || types.IsBuiltinAgentID(agentID) {
 		return nil, ErrAgentShareNotFound
+	}
+	if agent, handled, err := s.zhixunSharedAgent(ctx, tenantID, agentID, sourceTenantID); handled { // zhixun hook: authorize platform candidates before legacy shares.
+		return agent, err
 	}
 	if len(sourceTenantID) > 0 && sourceTenantID[0] != 0 {
 		if sourceTenantID[0] == tenantID {

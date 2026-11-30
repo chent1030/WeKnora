@@ -1582,7 +1582,7 @@ func (h *OrganizationHandler) ListSharedAgents(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenantID := c.GetUint64(types.TenantIDContextKey.String())
 	callerTenantRole := types.TenantRoleFromContext(ctx)
-	list, err := h.agentShareService.ListSharedAgents(ctx, tenantID, callerTenantRole)
+	list, err := zhixunSharedAgentPickerResult(ctx, h.agentShareService, tenantID, callerTenantRole) // zhixun hook: merge authorized platform agents into the chat picker.
 	if err != nil {
 		logger.Errorf(ctx, "Failed to list shared agents: %v", err)
 		c.Error(apperrors.NewInternalServerError("Failed to list shared agents"))

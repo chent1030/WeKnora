@@ -185,6 +185,9 @@ func (h *Handler) SandboxTerminalWS(c *gin.Context) {
 		return
 	}
 
+	if zhixunInteractiveSandboxDenied(c, sessionID) { // zhixun hook: restrict new platform terminal connections.
+		return
+	}
 	ctx := c.Request.Context()
 
 	release, ok := sessionTerminalLimiter.acquire(sessionID)

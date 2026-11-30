@@ -193,6 +193,9 @@ func (h *Handler) SandboxDesktopWS(c *gin.Context) {
 	) {
 		return
 	}
+	if zhixunInteractiveSandboxDenied(c, sessionID) { // zhixun hook: restrict new platform desktop connections.
+		return
+	}
 	ctx := c.Request.Context()
 
 	// 2. Locate. Lookup-only unless the user confirmed provision. A bare

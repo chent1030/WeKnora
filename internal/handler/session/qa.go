@@ -293,7 +293,7 @@ func (h *Handler) parseQARequest(c *gin.Context, logPrefix string) (*qaRequestCo
 
 	// Get custom agent if agent_id is provided. Backend resolves shared agent from share relation (no client-provided tenant).
 	customAgent, effectiveTenantID, sharedAgentReadOnly := h.resolveAgent(ctx, c, request.AgentID, request.AgentSourceTenantID)
-	if request.AgentSourceTenantID != 0 && customAgent == nil {
+	if zhixunSelectedAgentDenied(ctx, customAgent, request.AgentID, request.AgentSourceTenantID) { // zhixun hook: deny unavailable platform selectors without default fallback.
 		return nil, nil, errors.NewNotFoundError("Shared agent not found")
 	}
 
@@ -684,7 +684,7 @@ func (h *Handler) resolveAgent(
 	// A rejected shared selector (sourceTenantID != 0) must likewise never
 	// fall back to a same-ID local agent.
 	var ownErr error
-	if sourceTenantID == 0 {
+	if sourceTenantID == 0 && zhixunLocalQAAllowed(ctx, agentID) { // zhixun hook: enforce the platform boundary before own-agent resolution.
 		agent, err := h.customAgentService.GetAgentByID(ctx, agentID)
 		if err == nil && agent != nil {
 			logger.Infof(ctx, "Using own agent: ID=%s, Name=%s, AgentMode=%s",
@@ -788,7 +788,7 @@ func (h *Handler) setupSSEStream(reqCtx *qaRequestContext, generateTitle bool, m
 		if tenant, err := h.tenantService.GetTenantByID(reqCtx.ctx, reqCtx.effectiveTenantID); err == nil && tenant != nil {
 			baseCtx = types.WithExecutionTenant(reqCtx.ctx, reqCtx.effectiveTenantID)
 			if reqCtx.customAgent != nil {
-				baseCtx = access.WithSharedAgent(baseCtx, reqCtx.customAgent)
+				baseCtx = access.WithSharedAgent(zhixunQAExecution(baseCtx, reqCtx.customAgent), reqCtx.customAgent) // zhixun hook: identify the verified QA agent to sandbox checks.
 			}
 			baseCtx = context.WithValue(baseCtx, types.TenantInfoContextKey, tenant)
 			logger.Infof(

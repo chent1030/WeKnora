@@ -76,6 +76,9 @@ func (s *messageSuggestionService) EnsureFollowUps(
 	if err != nil {
 		return nil, err
 	}
+	if err := zhixunFollowUpsScope(ctx, message); err != nil { // zhixun hook: recheck current grant before follow-up generation.
+		return nil, err
+	}
 	if message.Role != "assistant" || !message.IsCompleted {
 		return nil, errors.New("follow-up suggestions require a completed assistant message")
 	}

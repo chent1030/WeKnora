@@ -136,6 +136,9 @@ func (p *SessionSandboxPinner) placeAndResolve(
 		return nil, SandboxPin{}, err
 	}
 	winner := SandboxPin{ConfigID: a.ConfigID, TenantID: a.ConfigTenantID}
+	if err := zhixunSandboxScope(ctx, winner.TenantOr(sessionTenant), winner.ConfigID); err != nil { // zhixun hook: verify the placement selected by a concurrent request.
+		return nil, SandboxPin{}, err
+	}
 	if winner.ConfigID == candidate.ConfigID && winner.TenantOr(sessionTenant) == candidate.TenantOr(sessionTenant) {
 		return candidateMgr, winner, nil
 	}
@@ -291,6 +294,9 @@ func resolveSandboxForExecution(
 	policy WorkspaceSandboxPolicy,
 	opts ...resolveOption,
 ) (sandbox.Manager, SandboxPin, error) {
+	if err := zhixunSandboxScope(ctx, tenantID, agentConfigID); err != nil { // zhixun hook: recheck platform sandbox access before execution.
+		return nil, SandboxPin{}, err
+	}
 	o := applyResolveOptions(opts)
 
 	if o.liteOnly {
@@ -311,6 +317,9 @@ func resolveSandboxForExecution(
 					sessionID, sandbox.ErrSandboxSessionDeleted)
 			}
 			pin := SandboxPin{ConfigID: a.ConfigID, TenantID: a.ConfigTenantID}
+			if err := zhixunSandboxScope(ctx, pin.TenantOr(tenantID), pin.ConfigID); err != nil { // zhixun hook: prevent reuse of an unauthorized placement.
+				return nil, SandboxPin{}, err
+			}
 			mgr, err := resolveTenantSandboxForConfig(ctx, resolver, fallback, pin.TenantID, pin.ConfigID, policy)
 			return mgr, pin, err
 		}
@@ -324,6 +333,9 @@ func resolveSandboxForExecution(
 		}
 		if !pinned.IsZero() {
 			owner := pinned.TenantOr(tenantID)
+			if err := zhixunSandboxScope(ctx, owner, pinned.ConfigID); err != nil { // zhixun hook: protect legacy platform sandbox pins.
+				return nil, SandboxPin{}, err
+			}
 			mgr, err := resolveTenantSandboxForConfig(
 				ctx, resolver, fallback, owner, pinned.ConfigID, policy,
 			)
