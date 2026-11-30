@@ -154,6 +154,11 @@ UAA(`uaa/uaa-go`)事实:
   | `frontend/src/views/agent/AgentList.vue:740` | 引入智询申请组件。 |
   | `frontend/src/views/agent/AgentList.vue:741` | 引入平台目录条目标识判断。 |
   | `frontend/src/router/index.ts:200` | 注册超管审批页。 |
+  | `frontend/index.html` 的 `<title>`、`description`、`<link rel="icon">` | 阶段 5:浏览器标题改为“智询”,描述改为智询文案,增加 SVG 标签页图标。`favicon.ico` 未重新生成,仍是旧图标。 |
+  | `frontend/src/components/menu.vue` 的 logo `<img>` 与暗色模式 `.logo.zhixun-logo` 规则 | 阶段 5:侧边栏换用 `zhixun-logo.svg`,暗色模式下取消原有的反色滤镜,保持碧青。 |
+  | `frontend/src/views/auth/Login.vue` 的 logo `<img>`、logo 链接、右上角两个外链 | 阶段 5:换用智询 logo,logo 链接改为站内 `/`,隐藏上游官网和 GitHub 外链(`v-if="false"`)。 |
+  | `frontend/src/components/UserMenu.vue` 的 GitHub 菜单项 | 阶段 5:隐藏上游 GitHub 入口(`v-if="false"`)。 |
+  | `frontend/src/i18n/locales/zh-CN/{auth,common,chat}.ts` 的品牌文案 | 阶段 5:仅 zh-CN 的 WeKnora 品牌用语改为“智询”。WeKnora Cloud 等产品名、其他语言、`SystemInfo.vue` 的上游问题链接未改。 |
 
 - 标准版部署设置 `ZHIXUN_POLICY_ENABLED=true` 启用 Phase 2，默认关闭。前端继续读取 `/auth/config`，策略启用时返回 `registration_mode=invite_only`。R4 要求用户具有 `IsSystemAdmin`，其中已通过租户访问校验的超管在当前受保护请求内具备操作所需的 Admin 权限。D3 对登录用户强制执行 Admin 门槛，API key 继续按上游声明的渠道能力校验。
 - 数据源按 T1 提升凭据验证、连接验证和资源上级查询，租户 Admin 可继续维护数据源、凭据与同步。成员改角色、移除、退出空间、拒绝和撤销邀请仍走原路由守卫。单独启用 Phase 2 时，超管保留兜底建号入口。UAA 模式只允许适配层建号，已有本地超管仍可使用本地密码。
