@@ -197,6 +197,7 @@ const router = createRouter({
           component: () => import("../views/organization/OrganizationList.vue"),
           meta: { requiresInit: true, requiresAuth: true, requiredCapability: 'organizations' }
         },
+        { path: "system/agent-access", name: "zhixunAgentAccess", component: () => import("../views/agent/zhixunPlatformAgentAccess.vue"), props: { approvalPage: true }, meta: { requiresInit: true, requiresAuth: true, requiresSystemAdmin: true } }, // zhixun hook: mount the system-admin approval page.
         // Compatibility redirects for /platform/system/* URLs. System
         // administration surfaces live as dedicated sections inside the
         // standard Settings modal; keep stable URLs for bookmarks and

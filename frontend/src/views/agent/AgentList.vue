@@ -11,6 +11,7 @@
             <div class="header-actions" :class="{ 'header-actions-lite': authStore.isLiteMode }" style="--wails-draggable: no-drag">
               <ResourceListToolbar v-if="authStore.isLiteMode" hide-scopes v-model="spaceSelection" v-model:query="keyword" />
               <ResourceSortControl v-model="selectedResourceSort" />
+              <ZhixunPlatformAgentAccess /> <!-- // zhixun hook: platform agent requests and approvals. -->
               <t-tooltip v-if="authStore.hasRole('contributor')" :content="$t('agent.createAgent')" placement="bottom">
                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
                   data-guide="agent-list-create" style="--wails-draggable: no-drag" @click="handleCreateAgent">
@@ -198,7 +199,8 @@
                     </div>
                   </template>
                 </t-popup>
-                <t-popup v-else-if="!agent.isMine && authStore.hasRole('admin')"
+                <!-- // zhixun hook: workspace admins cannot toggle personal platform grants. -->
+                <t-popup v-else-if="!agent.isMine && !isZhixunPlatformShare(agent.share_id) && authStore.hasRole('admin')"
                   :visible="openMoreAgentId === 'shared-' + agent.share_id" trigger="click"
                   overlayClassName="card-more-popup" destroy-on-close placement="bottom-right"
                   @update:visible="(v: boolean) => { openMoreAgentId = v ? 'shared-' + agent.share_id : null }">
@@ -684,7 +686,7 @@
               <span class="shared-detail-value">{{ $t('organization.share.permissionReadonly') }}</span>
             </div>
             <!-- 能力范围（与共享范围说明一致） -->
-            <template v-if="currentSharedAgent.agent?.config">
+            <template v-if="currentSharedAgent.agent?.config && !isZhixunPlatformShare(currentSharedAgent.share_id)"> <!-- // zhixun hook: hide private platform configuration. -->
               <div class="shared-detail-section-title">{{ $t('agent.shareScope.title') }}</div>
               <div class="shared-detail-row">
                 <span class="shared-detail-label">{{ $t('agent.shareScope.knowledgeBase') }}</span>
@@ -735,6 +737,8 @@
 </template>
 
 <script setup lang="ts">
+import ZhixunPlatformAgentAccess from './zhixunPlatformAgentAccess.vue' // zhixun hook: load the platform access entry.
+import { isZhixunPlatformShare } from './zhixunPlatformShare' // zhixun hook: distinguish grants from organization shares.
 import { useAssistantDataChange } from '@/utils/assistantDataChange'
 import { agentUsesMcp } from '../../utils/agentMcp'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
