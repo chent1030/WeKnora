@@ -12,7 +12,7 @@
               <ResourceListToolbar v-if="authStore.isLiteMode" hide-scopes v-model="spaceSelection" v-model:query="keyword" />
               <ResourceSortControl v-model="selectedResourceSort" />
               <ZhixunPlatformAgentAccess /> <!-- // zhixun hook: platform agent requests and approvals. -->
-              <t-tooltip v-if="authStore.hasRole('contributor')" :content="$t('agent.createAgent')" placement="bottom">
+              <t-tooltip v-if="authStore.isSystemAdmin" :content="$t('agent.createAgent')" placement="bottom">
                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
                   data-guide="agent-list-create" style="--wails-draggable: no-drag" @click="handleCreateAgent">
                   <template #icon>
@@ -21,7 +21,7 @@
                   {{ $t('agent.createAgent') }}
                 </t-button>
               </t-tooltip>
-              <t-tooltip v-if="authStore.hasRole('contributor') && assistantStore.pageAccess"
+              <t-tooltip v-if="authStore.isSystemAdmin && assistantStore.pageAccess"
                 :content="$t('assistant.create.agentHint')" placement="bottom">
                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
                   style="--wails-draggable: no-drag" @click="assistantCreateVisible = true">
@@ -173,7 +173,7 @@
                   <span class="card-title" :title="agent.name">{{ agent.name }}</span>
                 </div>
                 <t-popup
-                  v-if="agent.isMine && (canManageAgent(agent) || authStore.hasRole('contributor') || authStore.hasRole('admin'))"
+                  v-if="agent.isMine && (canManageAgent(agent) || authStore.isSystemAdmin || authStore.hasRole('admin'))"
                   :visible="openMoreAgentId === agent.id" trigger="click" overlayClassName="card-more-popup"
                   destroy-on-close placement="bottom-right"
                   @update:visible="(v: boolean) => { openMoreAgentId = v ? agent.id : null }">
@@ -185,7 +185,7 @@
                     <div class="popup-menu">
                       <div v-if="canManageAgent(agent)" class="popup-menu-item" @click="handleEdit(agent)"><t-icon
                           class="menu-icon" name="edit" /><span>{{ $t('common.edit') }}</span></div>
-                      <div v-if="authStore.hasRole('contributor')" class="popup-menu-item" @click="handleCopy(agent)">
+                      <div v-if="authStore.isSystemAdmin" class="popup-menu-item" @click="handleCopy(agent)">
                         <t-icon class="menu-icon" name="file-copy" /><span>{{ $t('common.copy') }}</span>
                       </div>
                       <div v-if="authStore.hasRole('admin')" class="popup-menu-item"
@@ -350,7 +350,7 @@
                   <ResourceCardAvatar kind="agent" :emoji="agent.is_builtin ? undefined : agent.avatar" />
                   <span class="card-title" :title="agent.name">{{ agent.name }}</span>
                 </div>
-                <t-popup v-if="canManageAgent(agent) || authStore.hasRole('contributor') || authStore.hasRole('admin')"
+                <t-popup v-if="canManageAgent(agent) || authStore.isSystemAdmin || authStore.hasRole('admin')"
                   :visible="openMoreAgentId === agent.id" trigger="click" overlayClassName="card-more-popup"
                   destroy-on-close placement="bottom-right"
                   @update:visible="(v: boolean) => { openMoreAgentId = v ? agent.id : null }">
@@ -364,7 +364,7 @@
                         <t-icon class="menu-icon" name="edit" />
                         <span>{{ $t('common.edit') }}</span>
                       </div>
-                      <div v-if="authStore.hasRole('contributor')" class="popup-menu-item" @click="handleCopy(agent)">
+                      <div v-if="authStore.isSystemAdmin" class="popup-menu-item" @click="handleCopy(agent)">
                         <t-icon class="menu-icon" name="file-copy" />
                         <span>{{ $t('common.copy') }}</span>
                       </div>
@@ -576,7 +576,7 @@
         <EmptyState v-if="!keyword.trim() && spaceSelection === 'all' && filteredAgents.length === 0 && !loading" :title="$t('agent.empty.title')"
           :description="$t('agent.empty.description')">
           <template #icon><ResourceIcon type="agent" :size="32" /></template>
-          <t-button v-if="authStore.hasRole('contributor')" theme="primary" class="agent-create-btn"
+          <t-button v-if="authStore.isSystemAdmin" theme="primary" class="agent-create-btn"
             data-guide="agent-list-create" @click="handleCreateAgent">
             <template #icon>
               <span class="btn-icon-wrapper">
@@ -599,7 +599,7 @@
             </template>
             <span>{{ $t('agent.createAgent') }}</span>
           </t-button>
-          <t-button v-if="authStore.hasRole('contributor') && assistantStore.pageAccess" variant="outline"
+          <t-button v-if="authStore.isSystemAdmin && assistantStore.pageAccess" variant="outline"
             class="agent-create-btn" @click="assistantCreateVisible = true">
             <template #icon>
               <ResourceIcon type="assistant" :size="16" />
@@ -617,7 +617,7 @@
         <EmptyState v-if="!keyword.trim() && spaceSelection === 'mine' && agents.length === 0 && !loading" :title="$t('agent.empty.title')"
           :description="$t('agent.empty.description')">
           <template #icon><ResourceIcon type="agent" :size="32" /></template>
-          <t-button v-if="authStore.hasRole('contributor')" theme="primary" class="agent-create-btn"
+          <t-button v-if="authStore.isSystemAdmin" theme="primary" class="agent-create-btn"
             @click="handleCreateAgent">
             <template #icon>
               <span class="btn-icon-wrapper">
@@ -640,7 +640,7 @@
             </template>
             <span>{{ $t('agent.createAgent') }}</span>
           </t-button>
-          <t-button v-if="authStore.hasRole('contributor') && assistantStore.pageAccess" variant="outline"
+          <t-button v-if="authStore.isSystemAdmin && assistantStore.pageAccess" variant="outline"
             class="agent-create-btn" @click="assistantCreateVisible = true">
             <template #icon>
               <ResourceIcon type="assistant" :size="16" />
@@ -722,7 +722,7 @@
       </div>
     </Transition>
 
-    <AssistantCreateDialog v-model:visible="assistantCreateVisible" kind="agent" @manual="handleCreateAgent" />
+    <AssistantCreateDialog v-if="authStore.isSystemAdmin" v-model:visible="assistantCreateVisible" kind="agent" @manual="handleCreateAgent" />
 
     <!-- 智能体编辑器弹窗 -->
     <AgentEditorModal :visible="editorVisible" :mode="editorMode" :agent="editingAgent"
@@ -1480,6 +1480,7 @@ const handleDelete = (agent: AgentWithUI) => {
 }
 
 const handleCopy = (agent: AgentWithUI) => {
+  if (!authStore.isSystemAdmin) return
   openMoreAgentId.value = null
   copyAgent(agent.id).then((res: any) => {
     if (res.data) {
@@ -1552,6 +1553,7 @@ const handleEditorSuccess = (agent?: CustomAgent) => {
 
 // 暴露创建方法供外部调用
 const openCreateModal = () => {
+  if (!authStore.isSystemAdmin) return
   editingAgent.value = null
   editorMode.value = 'create'
   editorInitialSection.value = 'basic'
@@ -1561,9 +1563,10 @@ const openCreateModal = () => {
 
 // 创建智能体
 const handleCreateAgent = () => {
+  if (!authStore.isSystemAdmin) return
   if (!isReadyForAgent.value) {
     MessagePlugin.warning(t('contextualGuide.tenantModels.needChatModelFirst'))
-    uiStore.openSettings('models')
+    if (authStore.isSystemAdmin) uiStore.openSettings('models')
     return
   }
   markContextualGuideDone('agentList')

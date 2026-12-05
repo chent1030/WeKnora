@@ -6,6 +6,7 @@ import { listAgents, type CustomAgent } from '@/api/agent'
 import { listModels, type ModelConfig } from '@/api/model'
 import { listWebSearchProviders, type WebSearchProviderEntity } from '@/api/web-search-provider'
 import { isNamedSandboxBackend, listSandboxConfigs, type SandboxConfigRecord } from '@/api/system'
+import { useAuthStore } from '@/stores/auth'
 import { useOrganizationStore } from '@/stores/organization'
 import { getCurrentLanguage } from '@/utils/request'
 import { isLocalizedSnapshotUsable, shouldForceLocalizedRefetch } from './localizedResourceCache'
@@ -106,6 +107,7 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
   // （技能可用性拿不到 ⇒ 技能配置分组直接消失）。
   const sandboxConfigsResource = createCachedResource(
     async () => {
+      if (!useAuthStore().isSystemAdmin) return []
       try {
         const res = await listSandboxConfigs()
         const rows = Array.isArray(res?.data) ? res.data : []

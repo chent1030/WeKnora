@@ -1,4 +1,4 @@
-import { SETTINGS_SECTION_MIN_ROLE, type SettingsRoleKey } from './settingsAccess'
+import { SETTINGS_SECTION_MIN_ROLE, SYSTEM_ADMIN_SETTINGS_SECTIONS, type SettingsRoleKey } from './settingsAccess'
 import { SETTINGS_SECTION_CAPABILITY, type DeploymentCapabilityKey } from './deploymentCapabilities'
 import { SKILL_ICON } from '../types/mention'
 
@@ -44,10 +44,14 @@ export function canAccessToolboxSection(
   access: {
     currentTenantRole: string | null | undefined
     canAccessAllTenants: boolean
+    isSystemAdmin: boolean
     hasRole: (role: SettingsRoleKey) => boolean
     isSupported: (capability?: DeploymentCapabilityKey) => boolean
   },
 ): boolean {
+  if (SYSTEM_ADMIN_SETTINGS_SECTIONS.has(section)) {
+    return access.isSystemAdmin && access.isSupported(SETTINGS_SECTION_CAPABILITY[section])
+  }
   if (!access.currentTenantRole && !access.canAccessAllTenants) return false
   return (access.canAccessAllTenants || access.hasRole(SETTINGS_SECTION_MIN_ROLE[section] ?? 'viewer'))
     && access.isSupported(SETTINGS_SECTION_CAPABILITY[section])

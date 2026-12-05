@@ -11,6 +11,7 @@ import {
   isGlobalUserGuideDone,
   markContextualGuideDone,
 } from '@/config/contextualGuides'
+import { useAuthStore } from '@/stores/auth'
 import { useUIStore } from '@/stores/ui'
 import type { SpotlightGuideStep } from '@/types/spotlightGuide'
 
@@ -30,6 +31,7 @@ const stepI18nPrefix = computed(() =>
 )
 
 const uiStore = useUIStore()
+const authStore = useAuthStore()
 const active = ref(false)
 let settingsOpenedByGuide = false
 
@@ -70,9 +72,9 @@ const onStepChange = ({ toKey }: { toKey: string }) => {
 let waitGlobalTimer: ReturnType<typeof setTimeout> | null = null
 
 const tryOpen = () => {
-  if (active.value || !props.when || isContextualGuideDone('tenantModels')) return
+  if (active.value || !authStore.isSystemAdmin || !props.when || isContextualGuideDone('tenantModels')) return
   openTimer = setTimeout(() => {
-    if (!props.when || isContextualGuideDone('tenantModels')) return
+    if (!authStore.isSystemAdmin || !props.when || isContextualGuideDone('tenantModels')) return
     active.value = true
   }, 500)
 }
@@ -86,13 +88,13 @@ const scheduleOpen = () => {
     clearTimeout(waitGlobalTimer)
     waitGlobalTimer = null
   }
-  if (!props.when || isContextualGuideDone('tenantModels')) return
+  if (!authStore.isSystemAdmin || !props.when || isContextualGuideDone('tenantModels')) return
   if (isGlobalUserGuideDone()) {
     tryOpen()
     return
   }
   const poll = () => {
-    if (!props.when || isContextualGuideDone('tenantModels')) return
+    if (!authStore.isSystemAdmin || !props.when || isContextualGuideDone('tenantModels')) return
     if (isGlobalUserGuideDone()) {
       tryOpen()
       return

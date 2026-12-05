@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test, { type TestContext } from 'node:test'
 import * as vue from 'vue'
 import * as sorting from '../../utils/resourceSorting.ts'
 import { change, fixture, flush } from '../../test-utils/vueFixture.ts'
 
-function setup(t: TestContext, initialScope = 'all') {
+function setup(t: TestContext, initialScope = 'all', isSystemAdmin = true) {
   const f = fixture(t)
   const fetchAgentsForList = t.mock.fn(async (_params: unknown, _force: boolean) => ({
     data: [{ id: 'agent', name: 'Updated agent' }], disabled_own_agent_ids: [],
@@ -16,7 +17,7 @@ function setup(t: TestContext, initialScope = 'all') {
     'vue-router': { useRoute: () => ({ query: {} }), useRouter: () => ({}) },
     'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
     'tdesign-vue-next': { MessagePlugin: {} },
-    '@/stores/auth': { useAuthStore: () => ({ hasRole: () => true }) },
+    '@/stores/auth': { useAuthStore: () => ({ hasRole: () => true, isSystemAdmin }) },
     '@/stores/ui': { useUIStore: () => ({}) },
     '@/stores/organization': { useOrganizationStore: () => ({
       sharedAgents: [], async fetchOrganizations() {}, async fetchSharedAgents() {},
@@ -112,4 +113,19 @@ test('the original create entry opens the configuration form directly', async t 
   assert.equal(f.vm.editorMode, 'create')
   assert.equal(f.vm.editorInitialSection, 'basic')
   assert.equal(f.vm.editingAgent, null)
+})
+
+test('a tenant contributor sees no create or copy controls and cannot open the create editor', async t => {
+  const { vm } = setup(t, 'all', false)
+  await flush()
+  vm.handleCreateAgent()
+  vm.openCreateModal()
+  assert.equal(vm.editorVisible, false)
+  const template = readFileSync(new URL('./AgentList.vue', import.meta.url), 'utf8').split('<script setup')[0]
+  const buttons = [...template.matchAll(/<(?:t-button|div)[^>]*@click="handle(?:CreateAgent|Copy\(agent\))"[^>]*>/g)]
+  assert.equal(buttons.length, 5)
+  for (const [button] of buttons) {
+    assert.ok(button.includes('v-if="authStore.isSystemAdmin"') ||
+      (button.includes('data-guide="agent-list-create"') && template.includes(`v-if="authStore.isSystemAdmin" :content="$t('agent.createAgent')"`)))
+  }
 })

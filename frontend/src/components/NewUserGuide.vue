@@ -14,10 +14,12 @@ import {
   isGlobalUserGuideDone,
 } from '@/config/contextualGuides'
 import { useAssistantStore } from '@/stores/assistant'
+import { useAuthStore } from '@/stores/auth'
 import { useUIStore } from '@/stores/ui'
 import type { SpotlightGuideStep } from '@/types/spotlightGuide'
 
 const uiStore = useUIStore()
+const authStore = useAuthStore()
 const assistant = useAssistantStore()
 const active = ref(false)
 const assistantOnly = ref(false)
@@ -60,7 +62,7 @@ const steps = computed<SpotlightGuideStep[]>(() => assistantOnly.value ? [assist
     placement: 'right',
     before: () => uiStore.expandSidebar(),
   },
-  {
+  ...(authStore.isSystemAdmin ? [{
     key: 'models',
     target: '[data-guide="settings-add-model"], [data-guide="settings-models"]',
     placement: 'left',
@@ -68,7 +70,7 @@ const steps = computed<SpotlightGuideStep[]>(() => assistantOnly.value ? [assist
       uiStore.openSettings('models')
       settingsOpenedByGuide = true
     },
-  },
+  } satisfies SpotlightGuideStep] : []),
   { key: 'done' },
 ])
 

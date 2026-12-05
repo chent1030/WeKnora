@@ -28,7 +28,7 @@ function setup(t: TestContext, read = async () => ({ data: { ...initial } })) {
     'tdesign-vue-next': { MessagePlugin: { success() {}, error() {} } },
     '@/api/default-settings': api,
     '@/api/web-search-provider': api,
-    '@/stores/auth': { useAuthStore: () => ({ hasRole: () => true }) },
+    '@/stores/auth': { useAuthStore: () => ({ isSystemAdmin: true }) },
     '@/stores/ui': { useUIStore: () => ({}) },
     '@/stores/chatResources': { useChatResourcesStore: () => store },
     '@/stores/deploymentCapabilities': { useDeploymentCapabilitiesStore: () => ({ isSupported: () => true }) },

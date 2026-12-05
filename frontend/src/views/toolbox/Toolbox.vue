@@ -90,6 +90,7 @@ const sandboxId = computed(() => typeof route.query.sandboxId === 'string' ? rou
 const visibleItems = computed(() => TOOLBOX_ITEMS.filter((item) => canAccessToolboxSection(item.key, {
   currentTenantRole: authStore.currentTenantRole,
   canAccessAllTenants: authStore.canAccessAllTenants,
+    isSystemAdmin: authStore.isSystemAdmin,
   hasRole: (role) => authStore.hasRole(role),
   isSupported: (capability) => capabilities.isSupported(capability),
 })))

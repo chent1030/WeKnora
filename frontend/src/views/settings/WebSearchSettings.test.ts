@@ -14,7 +14,7 @@ test('assistant provider changes refresh settings and the shared picker snapshot
     'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
     'tdesign-vue-next': { MessagePlugin: { error: assert.fail } },
     'tdesign-icons-vue-next': {},
-    '@/stores/auth': { useAuthStore: () => ({ hasRole: () => true }) },
+    '@/stores/auth': { useAuthStore: () => ({ isSystemAdmin: true }) },
     '@/stores/chatResources': { useChatResourcesStore: () => resources },
     '@/components/settings/useConfirmDelete': { useConfirmDelete: () => ({}) },
     './providerLogos': { providerLogo: () => '' },

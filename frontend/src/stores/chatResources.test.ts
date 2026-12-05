@@ -20,6 +20,7 @@ function setup(t: TestContext) {
     '@/api/knowledge-base': api, '@/api/agent': api,
     '@/api/model': api, '@/api/web-search-provider': {}, '@/api/system': {},
     '@/utils/request': { getCurrentLanguage: () => 'en-US' },
+    '@/stores/auth': { useAuthStore: () => ({ isSystemAdmin: false }) },
     '@/stores/organization': { useOrganizationStore: () => ({
       async fetchSharedKnowledgeBases() {}, async fetchSharedAgents() {},
     }) },

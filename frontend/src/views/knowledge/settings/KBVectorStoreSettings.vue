@@ -54,7 +54,7 @@
             </t-option>
           </t-select>
           <p class="option-hint">{{ $t('kbSettings.vectorStore.immutableHint') }}</p>
-          <a
+          <a v-if="authStore.isSystemAdmin"
             href="javascript:void(0)"
             class="go-settings"
             @click.prevent="goToVectorStoreSettings"
@@ -93,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuthStore } from '@/stores/auth'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUIStore } from '@/stores/ui'
@@ -116,6 +117,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const authStore = useAuthStore()
 const uiStore = useUIStore()
 
 const loading = ref(false)

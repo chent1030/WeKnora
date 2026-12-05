@@ -1,12 +1,17 @@
 <template>
-  <div v-if="enabled && (!approvalPage || auth.isSystemAdmin)" :class="{ 'platform-review-page': approvalPage }">
+  <div v-if="enabled && (!approvalPage || canReview)" :class="{ 'platform-review-page': approvalPage }">
     <div v-if="!approvalPage" class="platform-entry">
       <t-button class="platform-action" variant="outline" size="small" @click="open('catalog')">
         平台智能体
       </t-button>
       <RouterLink v-if="auth.isSystemAdmin" class="platform-link" to="/platform/system/agent-access">权限审批</RouterLink>
+      <RouterLink v-if="canReview" class="platform-link" to="/platform/tenant/agent-access">智能体分配</RouterLink>
     </div>
-    <h2 v-if="approvalPage">智能体权限审批</h2>
+    <h2 v-if="approvalPage">{{ mode === 'assignment' ? '智能体分配' : '智能体权限审批' }}</h2>
+    <div v-if="tenantPage" class="platform-entry">
+      <t-button variant="outline" :disabled="mode === 'assignment'" @click="open('assignment')">智能体分配</t-button>
+      <t-button variant="outline" :disabled="mode === 'review'" @click="open('review')">权限审批</t-button>
+    </div>
     <component :is="approvalPage ? 'section' : 't-dialog'" v-model:visible="visible"
       v-bind="approvalPage ? {} : { header: '平台智能体', width: '720px', footer: false }">
       <div class="platform-panel" :aria-busy="busy">
@@ -27,6 +32,22 @@
               <t-textarea :id="`platform-reason-${agent.id}`" v-model="reason" :maxlength="1000" />
               <t-button class="platform-action" variant="outline" type="submit" :disabled="busy">提交申请</t-button>
             </form>
+          </section>
+        </template>
+        <template v-else-if="mode === 'assignment'">
+          <p v-if="!busy && !assignments.length && !error">暂无已发布的智能体</p>
+          <section v-for="agent in assignments" :key="agent.id" class="platform-row">
+            <div class="platform-summary">
+              <h3>{{ agent.name }}</h3>
+              <p v-if="agent.description">{{ agent.description }}</p>
+            </div>
+            <div class="platform-entry">
+              <span v-if="!roles.length && !agent.role_grants.length">暂无可分配角色</span>
+              <t-checkbox v-for="role in roleOptions(agent)" :key="role.key"
+                :checked="agent.role_grants.includes(role.key)"
+                :disabled="busy || (!agent.published && !agent.role_grants.includes(role.key))"
+                @change="setGrant(agent.id, role.key, $event === true)">{{ role.label }}</t-checkbox>
+            </div>
           </section>
         </template>
         <template v-else>
@@ -65,21 +86,27 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useOrganizationStore } from '@/stores/organization'
 import {
   listAgentAccessRequests, listPlatformAgents, platformAgentsEnabled, platformAgentStatus,
   requestPlatformAgent, reviewAgentAccessRequest, revokeAgentAccessRequest,
-  type AgentAccessRequest, type PlatformAgent,
+  changeTenantRoleGrant, listTenantPlatformAgents, listTenantRoles,
+  type AgentAccessRequest, type PlatformAgent, type TenantPlatformAgent, type TenantRole,
 } from '@/api/zhixunPlatformAgents'
 
-const props = defineProps<{ approvalPage?: boolean }>()
+const props = defineProps<{ approvalPage?: boolean; tenantPage?: boolean }>()
 const auth = useAuthStore()
+const canReview = computed(() => auth.isSystemAdmin || auth.hasRole('admin'))
+const reviewScope = computed(() => auth.isSystemAdmin ? 'admin' : 'tenant-admin')
 const organization = useOrganizationStore()
 const enabled = ref(false)
 const visible = ref(false)
-const mode = ref<'catalog' | 'review'>('catalog')
+type Mode = 'catalog' | 'review' | 'assignment'
+const mode = ref<Mode>('catalog')
+const assignments = ref<TenantPlatformAgent[]>([])
+const roles = ref<TenantRole[]>([])
 const busy = ref(false)
 const error = ref('')
 const agents = ref<PlatformAgent[]>([])
@@ -94,19 +121,21 @@ let generation = 0
 
 onMounted(async () => {
   if (!auth.isLiteMode) enabled.value = await platformAgentsEnabled().catch(() => false)
-  if (enabled.value && props.approvalPage && auth.isSystemAdmin) open('review')
+  if (enabled.value && props.approvalPage && canReview.value) open(props.tenantPage ? 'assignment' : 'review')
 })
 
-watch(() => [auth.user?.id, auth.selectedTenantId, auth.isSystemAdmin], () => {
+watch(() => [auth.user?.id, auth.effectiveTenantId, reviewScope.value, canReview.value, props.approvalPage, props.tenantPage], () => {
   visible.value = false
   reset()
-  if (enabled.value && props.approvalPage && auth.isSystemAdmin) open('review')
+  if (enabled.value && props.approvalPage && canReview.value) open(props.tenantPage ? 'assignment' : 'review')
 })
 
 function reset() {
   generation++
   busy.value = false
   agents.value = []
+  assignments.value = []
+  roles.value = []
   requests.value = []
   offset.value = 0
   hasMore.value = false
@@ -116,7 +145,8 @@ function reset() {
   for (const id of Object.keys(notes)) delete notes[id]
 }
 
-function open(nextMode: 'catalog' | 'review') {
+function open(nextMode: Mode) {
+  if (nextMode !== 'catalog' && !canReview.value) return
   reset()
   mode.value = nextMode
   visible.value = true
@@ -146,8 +176,13 @@ async function load(nextOffset = offset.value, action?: () => Promise<unknown>) 
       if (action) selectRequest('')
       const list = await listPlatformAgents()
       if (current === generation) agents.value = list
+    } else if (mode.value === 'assignment') {
+      const [catalog, tenantRoles] = await Promise.all([listTenantPlatformAgents(), listTenantRoles()])
+      if (current !== generation) return
+      assignments.value = catalog
+      roles.value = tenantRoles
     } else {
-      const list = await listAgentAccessRequests(nextOffset, pageSize + 1)
+      const list = await listAgentAccessRequests(nextOffset, pageSize + 1, reviewScope.value)
       if (current !== generation) return
       requests.value = list.slice(0, pageSize)
       hasMore.value = list.length > pageSize
@@ -169,11 +204,23 @@ function submitRequest(id: string) {
 }
 
 function review(id: string, status: 'approved' | 'rejected') {
-  void load(offset.value, () => reviewAgentAccessRequest(id, status, notes[id]?.trim() || ''))
+  void load(offset.value, () => reviewAgentAccessRequest(id, status, notes[id]?.trim() || '', reviewScope.value))
+}
+
+function roleOptions(agent: TenantPlatformAgent) {
+  const options = new Map(roles.value.map(role => [role.key, role.display_name || role.key]))
+  for (const key of agent.role_grants) {
+    if (!options.has(key)) options.set(key, key)
+  }
+  return Array.from(options, ([key, label]) => ({ key, label }))
+}
+
+function setGrant(id: string, role: string, granted: boolean) {
+  void load(0, () => changeTenantRoleGrant(id, role, granted))
 }
 
 function revoke(id: string) {
-  void load(offset.value, () => revokeAgentAccessRequest(id))
+  void load(offset.value, () => revokeAgentAccessRequest(id, reviewScope.value))
 }
 </script>
 

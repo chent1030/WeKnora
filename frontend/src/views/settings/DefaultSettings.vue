@@ -117,7 +117,7 @@ const uiStore = useUIStore()
 const chatResources = useChatResourcesStore()
 const deploymentCapabilities = useDeploymentCapabilitiesStore()
 
-const canEdit = computed(() => authStore.hasRole('admin'))
+const canEdit = computed(() => authStore.isSystemAdmin)
 const saving = ref(false)
 const settingsLoaded = ref(false)
 const settingsLoadFailed = ref(false)

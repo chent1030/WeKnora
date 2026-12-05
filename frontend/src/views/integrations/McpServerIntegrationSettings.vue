@@ -290,7 +290,7 @@ const chatResources = useChatResourcesStore()
 const orgStore = useOrganizationStore()
 const { apiBaseUrlDisplay } = useApiBaseUrlDisplay()
 
-const isAdmin = computed(() => authStore.hasRole('admin'))
+const isAdmin = computed(() => authStore.isSystemAdmin)
 
 const loading = ref(false)
 const endpoints = ref<McpEndpoint[]>([])

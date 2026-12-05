@@ -21,7 +21,7 @@
 
         <div class="settings-group">
           <!-- 智能体 ID（用于 API 集成） -->
-          <div v-if="editorMode === 'edit' && editorAgent?.id" class="setting-row">
+          <div v-if="authStore.isSystemAdmin && editorMode === 'edit' && editorAgent?.id" class="setting-row">
             <div class="setting-info">
               <label>{{ $t('agent.editor.agentId') }}</label>
               <p class="desc">{{ $t('agent.editor.agentIdDesc') }}</p>
@@ -43,7 +43,6 @@
           <div v-if="editorMode === 'edit' && editorAgent?.id" class="setting-row">
             <div class="setting-info">
               <label>{{ $t('integrations.agentEditor.label') }}</label>
-              <p class="desc">{{ isPostCreateSession ? $t('agent.editor.postCreateHint.integrationDesc') : $t('integrations.agentEditor.desc') }}</p>
             </div>
             <div class="setting-control">
               <div class="integration-inline">
@@ -821,7 +820,7 @@
                   </span>
                 </t-option>
               </t-select>
-              <a href="javascript:void(0)" class="go-settings-link"
+              <a v-if="authStore.isSystemAdmin" href="javascript:void(0)" class="go-settings-link"
                 @click.prevent="uiStore.openSettings('storage')">
                 {{ $t('agentEditor.imageUpload.goStorageSettings') }}
               </a>
@@ -1330,7 +1329,7 @@
         </div>
 
         <div class="settings-group">
-          <div v-if="!hostOnly" class="setting-row">
+          <div v-if="!hostOnly && authStore.isSystemAdmin" class="setting-row">
             <div class="setting-info">
               <label>{{ $t('agent.editor.sandboxBackend') }}</label>
               <p class="desc">{{ $t('agent.editor.sandboxBackendHint') }}</p>
@@ -2196,7 +2195,7 @@ const hasSandboxSelected = computed(() => !!skillTargetId.value);
 const canEnableSkills = computed(() =>
   hostOnly.value || hasSandboxSelected.value || namedSandboxConfigs().length === 1,
 );
-const canInstallSkills = computed(() => authStore.hasRole('admin'));
+const canInstallSkills = computed(() => authStore.isSystemAdmin);
 
 type CatalogSkillRow = SkillCatalogItem & {
   installed: boolean

@@ -39,7 +39,7 @@
             {{ $t('modelCatalog.title') }}
           </t-button>
           <t-button
-            v-if="authStore.hasRole('admin')"
+            v-if="authStore.isSystemAdmin"
             type="button"
             theme="default"
             variant="text"
@@ -50,7 +50,7 @@
             <template #icon><play-circle-icon /></template>
             {{ $t('modelSettings.actions.debugModel') }}
           </t-button>
-          <t-button v-if="authStore.hasRole('admin')" theme="default" variant="text" size="small"
+          <t-button v-if="authStore.isSystemAdmin" theme="default" variant="text" size="small"
             class="model-header-action" @click="openAddDialog">
             <template #icon><add-icon /></template>
             {{ $t('modelSettings.actions.addModel') }}
@@ -84,7 +84,7 @@
           <t-empty :description="$t('common.noResult')" />
           <t-button variant="outline" @click="modelQuery = ''">{{ $t('common.clear') }}</t-button>
         </div>
-        <div v-else-if="!loading && filteredModels.length === 0 && !authStore.hasRole('admin')" class="empty-state">
+        <div v-else-if="!loading && filteredModels.length === 0 && !authStore.isSystemAdmin" class="empty-state">
           <t-empty :description="emptyHint" />
         </div>
         <div v-else-if="!loading" class="model-grid">
@@ -168,7 +168,7 @@
             </div>
           </div>
           <button
-            v-if="authStore.hasRole('admin')"
+            v-if="authStore.isSystemAdmin"
             type="button"
             class="model-card model-card--add"
             data-guide="settings-add-model"
@@ -584,7 +584,7 @@ const openAddDialog = () => {
 // Tenant Admin+ manages tenant models; only SystemAdmin manages shared
 // built-in models. The backend repeats this distinction authoritatively.
 const canEditModel = (model: any) =>
-  model.isBuiltin ? authStore.isSystemAdmin : authStore.hasRole('admin')
+  model.isBuiltin ? authStore.isSystemAdmin : authStore.isSystemAdmin
 
 const isModelCardClickable = (model: any) => canEditModel(model)
 
@@ -593,7 +593,7 @@ const canManageModel = (model: any) => canEditModel(model)
 // Built-in lifecycle remains deployment-managed (YAML / SQL). The UI only
 // exposes configuration and credential editing to SystemAdmin.
 const canDeleteModel = (model: any) =>
-  authStore.hasRole('admin') && !model.isBuiltin
+  authStore.isSystemAdmin && !model.isBuiltin
 
 const onModelCardClick = (event: Event, type: ModelType, model: any) => {
   if (!isModelCardClickable(model)) return
@@ -613,7 +613,7 @@ const editModel = (type: ModelType, model: any) => {
     MessagePlugin.warning(t('modelSettings.toasts.builtinCannotEdit'))
     return
   }
-  if (!model.isBuiltin && !authStore.hasRole('admin')) {
+  if (!model.isBuiltin && !authStore.isSystemAdmin) {
     return
   }
   currentModelType.value = type
@@ -856,7 +856,7 @@ const getModelOptions = (type: ModelType, model: any) => {
   // backend gates every mutation behind Admin+ (see RegisterModelRoutes).
   // Non-Admins get an empty action menu — viewing is fine, but editing,
   // copying (POST /models/:id/copy), and deleting are not.
-  if (!authStore.hasRole('admin')) {
+  if (!authStore.isSystemAdmin) {
     return options
   }
 
@@ -938,7 +938,7 @@ const openRequestedModel = () => {
 }
 
 const openModelDraft = (draft: AssistantModelDraft) => {
-  if (!authStore.hasRole('admin')) return
+  if (!authStore.isSystemAdmin) return
   currentModelType.value = draft.type
   editingModel.value = null
   modelDraft.value = {

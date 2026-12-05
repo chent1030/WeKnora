@@ -10,6 +10,7 @@ function setup(t: TestContext, options: {
   visible?: boolean
   entry?: 'sidebar' | 'launcher' | 'palette'
   settings?: boolean
+  systemAdmin?: boolean
 } = {}) {
   const saved = new Map<string, string>()
   const f = fixture(t, {
@@ -29,6 +30,7 @@ function setup(t: TestContext, options: {
   })
   const dependencies = {
     '@/config/contextualGuides': guides,
+    '@/stores/auth': { useAuthStore: () => ({ isSystemAdmin: options.systemAdmin ?? true }) },
     '@/stores/assistant': { useAssistantStore: () => assistant },
     '@/stores/ui': { useUIStore: () => ui },
   }
@@ -96,6 +98,12 @@ test('new users see the assistant in the existing full tour without a second int
   t.mock.timers.tick(2000)
   await flush()
   assert.equal(next.vm.active, false)
+})
+
+test('ordinary users do not see the model configuration step', t => {
+  const f = setup(t, { newUser: true, systemAdmin: false })
+  const { vm } = f.mount()
+  assert.equal(Array.from(vm.steps, (step: any) => step.key).includes('models'), false)
 })
 
 test('entry introduction waits for settings to close and supports the floating launcher', async t => {

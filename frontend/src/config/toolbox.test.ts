@@ -11,6 +11,7 @@ const roles = ['viewer', 'contributor', 'admin', 'owner']
 const access = (role: string | null, unsupported: string[] = [], superuser = false) => ({
   currentTenantRole: role,
   canAccessAllTenants: superuser,
+  isSystemAdmin: superuser,
   hasRole: (min: string) => roles.indexOf(role || '') >= roles.indexOf(min),
   isSupported: (capability?: string) => !capability || !unsupported.includes(capability),
 })
@@ -35,16 +36,16 @@ test('toolbox preserves role and deployment gates, including workspace switches'
     assert.equal(canAccessToolboxSection('mcp', access(role)), false)
     assert.equal(canAccessToolboxSection('browserconnection', access(role)), true)
   }
-  assert.equal(canAccessToolboxSection('skills', access('admin')), true)
+  assert.equal(canAccessToolboxSection('skills', access('admin')), false)
   assert.equal(canAccessToolboxSection('skills', access('owner', ['settings.sandbox'])), false)
   assert.equal(canAccessToolboxSection('mcp', access('owner', ['settings.mcp'])), false)
   assert.equal(canAccessToolboxSection('mcp', access(null)), false)
   assert.equal(canAccessToolboxSection('mcp', access(null, [], true)), true)
   assert.equal(canAccessToolboxSection('mcp', access(null, ['settings.mcp'], true)), false)
-  const role = ref('admin')
-  const allowed = computed(() => canAccessToolboxSection('skills', access(role.value)))
+  const systemAdmin = ref(true)
+  const allowed = computed(() => canAccessToolboxSection('skills', access('admin', [], systemAdmin.value)))
   assert.equal(allowed.value, true)
-  role.value = 'viewer'
+  systemAdmin.value = false
   assert.equal(allowed.value, false)
 })
 

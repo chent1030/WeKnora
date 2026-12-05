@@ -7,33 +7,25 @@ import {
   SYSTEM_ADMIN_SETTINGS_SECTIONS,
 } from './settingsAccess'
 
-test('management shortcuts are stricter than read-only settings pages', () => {
+test('workspace infrastructure requires system administrator access', () => {
+  for (const section of [
+    'models', 'ollama', 'weknoracloud', 'defaults', 'skills', 'sandbox', 'mcp',
+    'integration-im', 'integration-embed', 'integration-mcpserver',
+    'websearch', 'vectorstore', 'parser', 'storage',
+  ]) {
+    assert.ok(SYSTEM_ADMIN_SETTINGS_SECTIONS.has(section), section)
+  }
+})
+
+test('personal skill variables and membership retain their workspace visibility', () => {
+  assert.equal(SETTINGS_SECTION_MIN_ROLE.envvars, 'viewer')
   assert.equal(SETTINGS_SECTION_MIN_ROLE.members, 'viewer')
   assert.equal(SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE.members, 'owner')
-  assert.equal(SETTINGS_SECTION_MIN_ROLE.models, 'viewer')
-  assert.equal(SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE.models, 'admin')
+  assert.equal(SYSTEM_ADMIN_SETTINGS_SECTIONS.has('envvars'), false)
 })
 
-test('the skill catalog is admin-only like the sandbox it installs into', () => {
-  assert.equal(SETTINGS_SECTION_MIN_ROLE.skills, 'admin')
-  assert.equal(SETTINGS_SECTION_MIN_ROLE.skills, SETTINGS_SECTION_MIN_ROLE.sandbox)
-  // Skills live in the sidebar toolbox, so the avatar menu has no shortcut.
-  assert.equal(Object.prototype.hasOwnProperty.call(SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE, 'skills'), false)
-})
-
-test('personal skill environment variables are visible to every member', () => {
-  assert.equal(SETTINGS_SECTION_MIN_ROLE.envvars, 'viewer')
-  // Workspace-wide skill env values live on the Admin+ skills page; a
-  // management shortcut on the avatar menu would only duplicate that entrance.
-  assert.equal(
-    Object.prototype.hasOwnProperty.call(SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE, 'envvars'),
-    false,
-  )
-})
-
-test('system administration settings stay explicitly system-admin-only', () => {
-  assert.deepEqual(
-    [...SYSTEM_ADMIN_SETTINGS_SECTIONS],
-    ['system-global', 'model-catalog', 'runtime-queues', 'platform-api-keys', 'system-audit-log'],
-  )
+test('platform settings require system administrator access', () => {
+  for (const section of ['system-global', 'model-catalog', 'runtime-queues', 'platform-api-keys', 'system-audit-log']) {
+    assert.ok(SYSTEM_ADMIN_SETTINGS_SECTIONS.has(section), section)
+  }
 })

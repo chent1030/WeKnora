@@ -26,7 +26,7 @@ const authStore = useAuthStore()
 // 后端 /datasource 的 list/logs 是 Viewer+，但所有写操作（POST/PUT/DELETE
 // 以及 sync/pause/resume/validate）都是 Admin+。低权限用户保留只读视图，
 // 增删改和触发同步全部隐藏，而不是按下去再撞 403。
-const canManageDataSource = computed(() => authStore.hasRole('admin'))
+const canManageDataSource = computed(() => authStore.isSystemAdmin)
 
 const dataSources = ref<DataSource[]>([])
 const loading = ref(false)

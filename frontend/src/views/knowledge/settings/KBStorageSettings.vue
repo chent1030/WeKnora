@@ -26,7 +26,7 @@
             <span>{{ $t('kbSettings.storage.migrateHint') }}</span>
           </p>
           <p v-else-if="selected" class="option-hint">{{ selected.config.endpoint || selected.config.bucket_name || selected.config.path_prefix || $t('kbSettings.storage.localStorage') }}</p>
-          <a href="javascript:void(0)" class="go-settings" @click.prevent="goToSettings">{{ $t('kbSettings.storage.manageInstances') }}</a>
+          <a v-if="authStore.isSystemAdmin" href="javascript:void(0)" class="go-settings" @click.prevent="goToSettings">{{ $t('kbSettings.storage.manageInstances') }}</a>
         </div>
       </div>
     </div>
@@ -34,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuthStore } from '@/stores/auth'
 import { computed, onMounted, ref, watch } from 'vue'
 import { listStorageBackends, type StorageBackend } from '@/api/storage-backend'
 import { useUIStore } from '@/stores/ui'
@@ -43,6 +44,7 @@ const emit = defineEmits<{
   'update:storageBackendId': [value: string]
   'update:storageProvider': [value: string]
 }>()
+const authStore = useAuthStore()
 const uiStore = useUIStore()
 const loading = ref(false), backends = ref<StorageBackend[]>([]), defaultID = ref(''), localID = ref(props.storageBackendId || '')
 const selected = computed(() => backends.value.find(item => item.id === localID.value))

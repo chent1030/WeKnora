@@ -55,7 +55,7 @@ async function fixture(
       }
       if (name === 'vue') return require('vue')
       if (name === 'vue-i18n') return { useI18n: () => ({ t: (key: string) => key }) }
-      if (name === '@/stores/auth') return { useAuthStore: () => ({ hasRole: () => admin }) }
+      if (name === '@/stores/auth') return { useAuthStore: () => ({ isSystemAdmin: admin }) }
       if (name === '@/components/settings/useConfirmDelete') return { useConfirmDelete: () => (data: unknown) => deletes.push(data) }
       if (name === 'tdesign-vue-next') return { MessagePlugin: {
         success() {}, error: (message: string) => errors.push(message), warning: (message: string) => warnings.push(message),

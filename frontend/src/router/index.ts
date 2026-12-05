@@ -197,6 +197,7 @@ const router = createRouter({
           component: () => import("../views/organization/OrganizationList.vue"),
           meta: { requiresInit: true, requiresAuth: true, requiredCapability: 'organizations' }
         },
+        { path: "tenant/agent-access", name: "zhixunTenantAgentAccess", component: () => import("../views/agent/zhixunPlatformAgentAccess.vue"), props: { approvalPage: true, tenantPage: true }, meta: { requiresInit: true, requiresAuth: true, requiresAdmin: true } },
         { path: "system/agent-access", name: "zhixunAgentAccess", component: () => import("../views/agent/zhixunPlatformAgentAccess.vue"), props: { approvalPage: true }, meta: { requiresInit: true, requiresAuth: true, requiresSystemAdmin: true } }, // zhixun hook: mount the system-admin approval page.
         // Compatibility redirects for /platform/system/* URLs. System
         // administration surfaces live as dedicated sections inside the
@@ -391,6 +392,11 @@ router.beforeEach(async (to, from, next) => {
   const requiredCapability = to.meta.requiredCapability as DeploymentCapabilityKey | undefined
   if (requiredCapability && !deploymentCapabilities.isSupported(requiredCapability)) {
     MessagePlugin.warning(i18n.global.t('settings.capabilityUnavailable'))
+    next('/platform/knowledge-bases')
+    return
+  }
+
+  if (to.meta.requiresAdmin && !authStore.isSystemAdmin && !authStore.hasRole('admin')) {
     next('/platform/knowledge-bases')
     return
   }
