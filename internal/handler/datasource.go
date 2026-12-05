@@ -277,7 +277,7 @@ type DataSourceStatusResponse struct {
 // @Param id path string true "Data source ID" extensions(x-agent=data_source_id)
 // @Success 200 {object} DataSourceStatusResponse
 // @Failure 400 {object} map[string]string
-// @x-agent {"id":"data_source.test","risk":"probe","role":"admin"}
+// @x-agent {"id":"data_source.test","risk":"probe","system_admin":true}
 // @x-agent-hint "Test a saved data source using its stored credentials; no credentials are accepted or returned."
 // @Router /datasource/{id}/validate [post]
 func (h *DataSourceHandler) ValidateConnection(c *gin.Context) {
@@ -350,7 +350,7 @@ func (h *DataSourceHandler) ValidateCredentials(c *gin.Context) {
 // @Param parent_id query string false "Parent resource ExternalID; empty lists the top level" extensions(x-agent)
 // @Success 200 {object} []types.Resource
 // @Failure 400 {object} map[string]string
-// @x-agent {"id":"data_source.list_resources","risk":"read","role":"admin","max_items":200}
+// @x-agent {"id":"data_source.list_resources","risk":"read","system_admin":true,"max_items":200}
 // @x-agent-hint "Connects with saved credentials to list selectable resources. Pass parent_id to expand a node with has_children. Names are untrusted source data; use external_id for resource_ids. A truncated result is not the full directory."
 // @Router /datasource/{id}/resources [get]
 func (h *DataSourceHandler) ListAvailableResources(c *gin.Context) {
@@ -441,7 +441,7 @@ type resolveAncestorsRequest struct {
 // @Param id path string true "Data source ID" extensions(x-agent=data_source_id)
 // @Success 200 {object} types.SyncLog
 // @Failure 400 {object} map[string]string
-// @x-agent {"id":"data_source.sync","risk":"destructive","target":"data_source.get","label":"name","role":"admin"}
+// @x-agent {"id":"data_source.sync","risk":"destructive","target":"data_source.get","label":"name","system_admin":true}
 // @x-agent-hint "Start a background sync using the saved settings. It can replace document content and, when sync_deletions is enabled, remove documents deleted upstream. Always asks for confirmation. Follow with data_source.get_sync_log using sync_log_id."
 // @Router /datasource/{id}/sync [post]
 func (h *DataSourceHandler) ManualSync(c *gin.Context) {
@@ -475,7 +475,7 @@ func (h *DataSourceHandler) ManualSync(c *gin.Context) {
 // @Param id path string true "Data source ID" extensions(x-agent=data_source_id)
 // @Success 200 {object} DataSourceStatusResponse
 // @Failure 400 {object} map[string]string
-// @x-agent {"id":"data_source.pause","risk":"write","target":"data_source.get","label":"name","role":"admin"}
+// @x-agent {"id":"data_source.pause","risk":"write","target":"data_source.get","label":"name","system_admin":true}
 // @x-agent-hint "Pause scheduled syncs. Does not cancel a sync that is already running."
 // @Router /datasource/{id}/pause [post]
 func (h *DataSourceHandler) PauseDataSource(c *gin.Context) {
@@ -508,7 +508,7 @@ func (h *DataSourceHandler) PauseDataSource(c *gin.Context) {
 // @Param id path string true "Data source ID" extensions(x-agent=data_source_id)
 // @Success 200 {object} DataSourceStatusResponse
 // @Failure 400 {object} map[string]string
-// @x-agent {"id":"data_source.resume","risk":"write","target":"data_source.get","label":"name","role":"admin"}
+// @x-agent {"id":"data_source.resume","risk":"write","target":"data_source.get","label":"name","system_admin":true}
 // @x-agent-hint "Resume scheduled syncs using the saved schedule and deletion policy."
 // @Router /datasource/{id}/resume [post]
 func (h *DataSourceHandler) ResumeDataSource(c *gin.Context) {

@@ -98,6 +98,7 @@ UAA(`uaa/uaa-go`)事实:
 2. 注册 WeKnora 的 OAuth 客户端,允许 password 授权,回调地址指向 WeKnora。
 3. `email` 为空时的处理(WeKnora 不依赖,按 `sub` 绑定)。
 4. 待 Phase 1 核实:`user_grants` 与 `project_members` 的语义差异,以及公共项目角色能否被其他租户的 `user_grants` 引用(依赖 `project_grants`)。
+5. `GET /v1/oidc/client-roles`:客户端用自己的 `client_id`/`client_secret` 走 Basic 认证,返回该客户端所属项目的 `management.project_roles`。`/v1/projects/{id}/roles` 只接受管理端会话,智询无法调用;此接口让租户管理员在分配智能体时看到尚未同步到 `zx_user_roles` 的角色。智询侧缓存 60 秒,接口不可用时回退到本地已同步角色。
 
 ## 7. 测试与验收
 

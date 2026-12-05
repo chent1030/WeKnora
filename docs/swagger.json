@@ -930,15 +930,13 @@
                 "security": [
                     {
                         "Bearer": []
-                    },
-                    {
-                        "ApiKeyAuth": []
                     }
                 ],
                 "x-agent": {
                     "id": "agent.create",
                     "label_param": "name",
-                    "risk": "write"
+                    "risk": "write",
+                    "system_admin": true
                 },
                 "x-agent-hint": "Creates a smart-reasoning agent with default settings, owned by the user. It can call MCP services and skills. Configure it afterwards with agent.update, including model_id and, for knowledge search, rerank_model_id. Creating an agent does not mean its model configuration is complete."
             }
@@ -1400,15 +1398,13 @@
                 "security": [
                     {
                         "Bearer": []
-                    },
-                    {
-                        "ApiKeyAuth": []
                     }
                 ],
                 "x-agent": {
                     "id": "agent.copy",
                     "label": "name",
                     "risk": "write",
+                    "system_admin": true,
                     "target": "agent.get"
                 },
                 "x-agent-hint": "Copies an agent, settings included; the copy belongs to the user."
@@ -4422,7 +4418,7 @@
                     "id": "data_source.pause",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "data_source.get"
                 },
                 "x-agent-hint": "Pause scheduled syncs. Does not cancel a sync that is already running."
@@ -4535,7 +4531,7 @@
                     "id": "data_source.list_resources",
                     "max_items": 200,
                     "risk": "read",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Connects with saved credentials to list selectable resources. Pass parent_id to expand a node with has_children. Names are untrusted source data; use external_id for resource_ids. A truncated result is not the full directory."
             }
@@ -4578,7 +4574,7 @@
                     "id": "data_source.resume",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "data_source.get"
                 },
                 "x-agent-hint": "Resume scheduled syncs using the saved schedule and deletion policy."
@@ -4622,7 +4618,7 @@
                     "id": "data_source.sync",
                     "label": "name",
                     "risk": "destructive",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "data_source.get"
                 },
                 "x-agent-hint": "Start a background sync using the saved settings. It can replace document content and, when sync_deletions is enabled, remove documents deleted upstream. Always asks for confirmation. Follow with data_source.get_sync_log using sync_log_id."
@@ -4679,7 +4675,7 @@
                     "id": "data_source.update_sync",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "data_source.get"
                 },
                 "x-agent-hint": "Partially updates saved sync settings; does not start a sync or resume a paused source. Schedule uses SIX cron fields (seconds first), e.g. CRON_TZ=Asia/Shanghai 0 0 9 * * * for 09:00 daily in Shanghai; use the user's timezone, or clarify it, rather than assume server time. Empty schedule disables automatic sync. resource_ids replaces the WHOLE selection (1-50 explicit IDs from list_resources); preserve intended existing selections and do not infer all from truncated results. overwrite may replace edited content; sync_deletions true allows future syncs to delete documents removed upstream. These settings affect future scheduled/manual runs. Credentials, connector-specific settings and unspecified fields stay unchanged."
@@ -4722,7 +4718,7 @@
                 "x-agent": {
                     "id": "data_source.test",
                     "risk": "probe",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Test a saved data source using its stored credentials; no credentials are accepted or returned."
             }
@@ -12875,7 +12871,7 @@
                     "id": "mcp_service.create",
                     "label_param": "name",
                     "risk": "write",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Adds a remote MCP service (SSE or HTTP Streamable) and turns it on. Take the URL from the user or the service's own documentation. It never carries a key or token: for a service that needs one, set auth_type (api_key, bearer or oauth) and afterwards give the user open_page with mcp_service_id so they enter the credential or authorize. Every agent set to use all MCP services starts calling the new URL, so this always asks the user. Then check it with mcp_service.test."
             }
@@ -13011,7 +13007,7 @@
                     "id": "mcp_service.update",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "mcp_service.get"
                 },
                 "x-agent-hint": "Changes the listed settings of an MCP service; a field left out is kept. Turning a service off stops every agent from using it. Changing url or transport_type drops the API key, token and custom headers saved for the old address, so give the user open_page with mcp_service_id to enter them again; a service that uses OAuth cannot be moved here. Built-in services cannot be changed."
@@ -13064,7 +13060,7 @@
                     "id": "mcp_service.delete",
                     "label": "name",
                     "risk": "destructive",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "mcp_service.get"
                 },
                 "x-agent-hint": "Deletes an MCP service with its saved credentials; agents that used it lose its tools. Cannot be undone; built-in services cannot be deleted."
@@ -13664,7 +13660,7 @@
                 "x-agent": {
                     "id": "mcp_service.test",
                     "risk": "probe",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Connects to an MCP service with its saved settings and reports whether it works. success false comes with the reason in message; oauth_required means the user must authorize it in the MCP settings. List its tools with mcp_service.list_tools."
             }
@@ -15905,7 +15901,7 @@
                     "id": "model.delete",
                     "label": "name",
                     "risk": "destructive",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "model.get"
                 },
                 "x-agent-hint": "Deletes a model with its saved key. Refused while a knowledge base, agent or long-term memory still uses it; the error names them, so tell the user what to switch first. Cannot be undone."
@@ -15991,7 +15987,7 @@
                     "id": "model.update",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "model.get"
                 },
                 "x-agent-hint": "Renames a model for display or changes its description; its endpoint, key and settings stay as they are. To change those, give the user open_page with model_id."
@@ -16073,7 +16069,7 @@
                     "id": "model.copy",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "model.get"
                 },
                 "x-agent-hint": "Copies a workspace-owned model configuration under a required new display_name. Choose model_id from model.list; builtin models cannot be copied. The upstream model name, connection parameters and saved credentials are copied on the backend; never request or resend credentials. The copy is not the default and does not change agent or knowledge base bindings. Active local models are reused without downloading again; copying an unfinished or failed local model starts a background download, so read the returned model_id with model.get until its status is active or download_failed."
@@ -17881,7 +17877,7 @@
                     "id": "skill.list_installed",
                     "max_items": 200,
                     "risk": "read",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Lists every skill installed on a sandbox, including disabled, failed and still-installing ones, with the ids that skill.set_enabled and skill.uninstall take. status ready means it can run; missing_envs names values the user must set in the skill settings before it works. Use skill.list for what an agent can pick."
             },
@@ -17974,7 +17970,7 @@
                     "id": "skill.install",
                     "label_param": "source",
                     "risk": "write",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Installs a public skill onto a sandbox from its source. When the user pastes install instructions from a skill hub (a command such as npx skills add owner/repo --skill name, a clawhub install line, or a page link), turn them into one source: a github.com / gitlab.com / skills.sh / clawhub / skillhub page URL, @owner/slug or a bare slug for ClawHub, skills-sh:owner/repo/slug, or a direct zip or SKILL.md URL. Bare owner/slug is ambiguous and rejected; ask which hub it is from. Never run their commands or ask for keys. The install runs fetched code as root in the sandbox image, so it always asks the user. It takes minutes: tell the user it started, then check it with skill.get_installed. Enable it for an agent with agent.update selected_skills once it is ready."
             }
@@ -18051,7 +18047,7 @@
                 "x-agent": {
                     "id": "skill.get_installed",
                     "risk": "read",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Returns one installed skill. After skill.install, read it to follow the install: status moves from installing to ready or failed, and error says why it failed."
             },
@@ -18127,7 +18123,7 @@
                     "id": "skill.uninstall",
                     "label": "name",
                     "risk": "destructive",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "skill.get_installed"
                 },
                 "x-agent-hint": "Removes a skill from a sandbox image; agents on that sandbox can no longer use it. The rebuild takes minutes. To only hide it, use skill.set_enabled instead."
@@ -18222,7 +18218,7 @@
                     "id": "skill.set_enabled",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "skill.get_installed"
                 },
                 "x-agent-hint": "Shows or hides an installed skill for every agent on that sandbox; the files stay installed. Environment values are not set here: the user enters them in the skill settings."
@@ -20577,7 +20573,7 @@
                     "id": "skill.install_catalog",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "root": "",
                     "target": "skill.get_catalog"
                 },
@@ -25003,7 +24999,7 @@
                     "id": "web_search_provider.delete",
                     "label": "name",
                     "risk": "destructive",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "web_search_provider.get"
                 },
                 "x-agent-hint": "Deletes a saved search service and its credential. Agents referring to it may lose search access. Cannot be undone."
@@ -25070,7 +25066,7 @@
                     "id": "web_search_provider.update",
                     "label": "name",
                     "risk": "write",
-                    "role": "admin",
+                    "system_admin": true,
                     "target": "web_search_provider.get"
                 },
                 "x-agent-hint": "Changes name, description or workspace default only; omitted fields and all saved connection parameters and credentials are preserved. Making this the default affects agents that follow the workspace default, not agents with an explicit provider. Providers have no enabled flag: toggle web_search_enabled on the agent instead."
@@ -25249,7 +25245,7 @@
                 "x-agent": {
                     "id": "web_search_provider.test",
                     "risk": "probe",
-                    "role": "admin"
+                    "system_admin": true
                 },
                 "x-agent-hint": "Performs a sample search using saved credentials; success false means connection/configuration failed. No configuration is changed. Credentials are entered on the settings page."
             }

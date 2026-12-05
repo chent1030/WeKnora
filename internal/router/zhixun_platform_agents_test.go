@@ -52,7 +52,7 @@ func TestZhixunPlatformAgentManagementRoutes(t *testing.T) {
 				}
 				c.Request = c.Request.WithContext(ctx)
 			})
-			registerZhixunPlatformAgentRoutes(r.Group("/api/v1"), phase4RouteService{agents: agents})
+			registerZhixunPlatformAgentRoutes(r.Group("/api/v1"), phase4RouteService{agents: agents}, &rbacGuards{})
 			w := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodPut, "/api/v1/zhixun/admin/platform-agents/sample/publication", strings.NewReader(`{}`))
 			req.Header.Set("Content-Type", "application/json")

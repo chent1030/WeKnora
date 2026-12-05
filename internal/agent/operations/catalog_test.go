@@ -175,12 +175,14 @@ func TestNewCatalogAdmitsInstalledSkillRoutes(t *testing.T) {
 		t.Run(route.method+" "+route.path, func(t *testing.T) {
 			op := readOp("skill.x", route.path, routeParams(route.path)...)
 			op.Method = route.method
+			op.SystemAdmin = route.path != "/api/v1/skills/catalog/:id"
 			if route.method != http.MethodGet {
 				op.Risk = RiskWrite
 				op.Target = &Target{Operation: "skill.get", Label: "title"}
 			}
 			get := readOp("skill.get", "/api/v1/sandbox-configs/:id/skills/:skillId",
 				routeParams("/api/v1/sandbox-configs/:id/skills/:skillId")...)
+			get.SystemAdmin = true
 			if op.ID == get.ID {
 				op.ID = "skill.other"
 			}
@@ -233,7 +235,7 @@ func TestNewCatalogChecksLabelParam(t *testing.T) {
 	name := Param{Name: "name", In: InBody, Type: TypeString, Required: true, Description: "d"}
 	create := Operation{
 		ID: "agent.create", Summary: "s", Risk: RiskWrite, Method: http.MethodPost,
-		Route: "/api/v1/agents", Params: []Param{name}, LabelParam: "name",
+		Route: "/api/v1/agents", Params: []Param{name}, LabelParam: "name", SystemAdmin: true,
 	}
 	_, err := NewCatalog(create)
 	require.NoError(t, err)
@@ -681,7 +683,7 @@ func TestBuiltinProbeOperations(t *testing.T) {
 	test, ok := catalog.Get("mcp_service.test")
 	require.True(t, ok)
 	assert.Equal(t, RiskProbe, test.Risk)
-	assert.Equal(t, types.TenantRoleAdmin, test.Role)
+	assert.True(t, test.SystemAdmin)
 	assert.JSONEq(t, `{"data":{"success":false,"message":"Connection failed: 401","oauth_required":true}}`,
 		project(test, `{"success":true,"data":{"success":false,"message":"Connection failed: 401",
 		"oauth_required":true,"description":"server","tools":[{"name":"t"}]}}`))

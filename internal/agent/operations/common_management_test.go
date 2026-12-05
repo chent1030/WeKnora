@@ -15,11 +15,10 @@ func TestDataSourceOperationsExposeSavedStateOnly(t *testing.T) {
 	for _, name := range []string{"list", "get", "test", "sync", "pause", "resume", "list_sync_logs", "get_sync_log"} {
 		op, ok := Builtin().Get("data_source." + name)
 		require.True(t, ok, name)
-		wantRole := types.TenantRoleViewer
-		if name == "test" || name == "sync" || name == "pause" || name == "resume" {
-			wantRole = types.TenantRoleAdmin
+		assert.Equal(t, name == "test" || name == "sync" || name == "pause" || name == "resume", op.SystemAdmin, name)
+		if !op.SystemAdmin {
+			assert.Equal(t, types.TenantRoleViewer, op.Role, name)
 		}
-		assert.Equal(t, wantRole, op.Role, name)
 		assert.Equal(t, name == "sync" || name == "pause" || name == "resume", op.Risk.Mutates(), name)
 		if op.Risk.Mutates() {
 			assert.Equal(t, &Target{Operation: "data_source.get", Label: "name"}, op.Target)

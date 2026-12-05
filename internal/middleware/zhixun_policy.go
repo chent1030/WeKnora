@@ -18,7 +18,6 @@ const (
 	zhixunBlockAccount
 	zhixunSystemAdmin
 	zhixunIntegrationKV
-	zhixunWorkspaceAdmin
 )
 
 // zhixunRoutes uses method and Gin's exact route template. Infrastructure
@@ -64,7 +63,6 @@ var zhixunRoutes = map[string]zhixunRouteRule{
 	"PUT /api/v1/mcp-services/:id":                              zhixunSystemAdmin,
 	"DELETE /api/v1/mcp-services/:id":                           zhixunSystemAdmin,
 	"POST /api/v1/mcp-services/:id/test":                        zhixunSystemAdmin,
-	"POST /api/v1/mcp-services/:id/metadata/refresh":            zhixunSystemAdmin,
 	"POST /api/v1/mcp-services/:id/usage-instructions/generate": zhixunSystemAdmin,
 	"PUT /api/v1/mcp-services/:id/credentials":                  zhixunSystemAdmin,
 	"DELETE /api/v1/mcp-services/:id/credentials/:field":        zhixunSystemAdmin,
@@ -100,51 +98,53 @@ var zhixunRoutes = map[string]zhixunRouteRule{
 	"POST /api/v1/system/storage-engine-check":       zhixunSystemAdmin,
 	"POST /api/v1/system/sandbox-check":              zhixunSystemAdmin,
 	"PUT /api/v1/tenants/kv/:key":                    zhixunIntegrationKV,
-	"GET /api/v1/embed-channels/:channel_id":         zhixunWorkspaceAdmin,
+	"GET /api/v1/embed-channels/:channel_id":         zhixunSystemAdmin,
 
-	// Explicitly retained endpoints keep their existing route guards.
-	"POST /api/v1/datasource":                                    zhixunKeepRoute,
-	"PUT /api/v1/datasource/:id":                                 zhixunKeepRoute,
-	"PATCH /api/v1/datasource/:id/sync-settings":                 zhixunKeepRoute,
-	"DELETE /api/v1/datasource/:id":                              zhixunKeepRoute,
-	"PUT /api/v1/datasource/:id/credentials":                     zhixunKeepRoute,
-	"DELETE /api/v1/datasource/:id/credentials/:field":           zhixunKeepRoute,
-	"POST /api/v1/datasource/:id/sync":                           zhixunKeepRoute,
-	"POST /api/v1/datasource/:id/pause":                          zhixunKeepRoute,
-	"POST /api/v1/datasource/:id/resume":                         zhixunKeepRoute,
-	"POST /api/v1/agents/:id/im-channels":                        zhixunKeepRoute,
-	"PUT /api/v1/im-channels/:id":                                zhixunKeepRoute,
-	"DELETE /api/v1/im-channels/:id":                             zhixunKeepRoute,
-	"POST /api/v1/im-channels/:id/toggle":                        zhixunKeepRoute,
-	"POST /api/v1/wechat/qrcode":                                 zhixunKeepRoute,
-	"POST /api/v1/wechat/qrcode/status":                          zhixunKeepRoute,
-	"POST /api/v1/agents/:id/embed-channels":                     zhixunKeepRoute,
-	"PUT /api/v1/embed-channels/:channel_id":                     zhixunKeepRoute,
-	"DELETE /api/v1/embed-channels/:channel_id":                  zhixunKeepRoute,
-	"POST /api/v1/embed-channels/:channel_id/rotate-token":       zhixunKeepRoute,
+	// Zhixun also reserves tenant integration and publishing configuration for system administrators.
+	"POST /api/v1/datasource":                                    zhixunSystemAdmin,
+	"PUT /api/v1/datasource/:id":                                 zhixunSystemAdmin,
+	"PATCH /api/v1/datasource/:id/sync-settings":                 zhixunSystemAdmin,
+	"DELETE /api/v1/datasource/:id":                              zhixunSystemAdmin,
+	"PUT /api/v1/datasource/:id/credentials":                     zhixunSystemAdmin,
+	"DELETE /api/v1/datasource/:id/credentials/:field":           zhixunSystemAdmin,
+	"POST /api/v1/datasource/:id/sync":                           zhixunSystemAdmin,
+	"POST /api/v1/datasource/:id/pause":                          zhixunSystemAdmin,
+	"POST /api/v1/datasource/:id/resume":                         zhixunSystemAdmin,
+	"POST /api/v1/agents/:id/im-channels":                        zhixunSystemAdmin,
+	"PUT /api/v1/im-channels/:id":                                zhixunSystemAdmin,
+	"DELETE /api/v1/im-channels/:id":                             zhixunSystemAdmin,
+	"POST /api/v1/im-channels/:id/toggle":                        zhixunSystemAdmin,
+	"POST /api/v1/wechat/qrcode":                                 zhixunSystemAdmin,
+	"POST /api/v1/wechat/qrcode/status":                          zhixunSystemAdmin,
+	"POST /api/v1/agents/:id/embed-channels":                     zhixunSystemAdmin,
+	"PUT /api/v1/embed-channels/:channel_id":                     zhixunSystemAdmin,
+	"DELETE /api/v1/embed-channels/:channel_id":                  zhixunSystemAdmin,
+	"POST /api/v1/embed-channels/:channel_id/rotate-token":       zhixunSystemAdmin,
 	"POST /api/v1/embed-channels/:channel_id/preview-session":    zhixunKeepRoute,
-	"POST /api/v1/mcp-endpoints":                                 zhixunKeepRoute,
-	"PUT /api/v1/mcp-endpoints/:endpoint_id":                     zhixunKeepRoute,
-	"DELETE /api/v1/mcp-endpoints/:endpoint_id":                  zhixunKeepRoute,
-	"POST /api/v1/mcp-endpoints/:endpoint_id/rotate-token":       zhixunKeepRoute,
-	"PUT /api/v1/mcp-services/:id/tool-approvals/:tool_name":     zhixunKeepRoute,
-	"POST /api/v1/sandbox-configs/:id/skills":                    zhixunKeepRoute,
-	"POST /api/v1/sandbox-configs/:id/skills/:skillId/reinstall": zhixunKeepRoute,
-	"POST /api/v1/sandbox-configs/:id/skills/:skillId/guidance":  zhixunKeepRoute,
-	"POST /api/v1/sandbox-configs/:id/skills/:skillId/stop":      zhixunKeepRoute,
-	"PATCH /api/v1/sandbox-configs/:id/skills/:skillId":          zhixunKeepRoute,
-	"DELETE /api/v1/sandbox-configs/:id/skills/:skillId":         zhixunKeepRoute,
-	"POST /api/v1/system/admin/users/create":                     zhixunKeepRoute,
-	"PUT /api/v1/tenants/:id/members/:user_id":                   zhixunKeepRoute,
-	"DELETE /api/v1/tenants/:id/members/:user_id":                zhixunKeepRoute,
-	"DELETE /api/v1/tenants/:id/invitations/:inv_id":             zhixunKeepRoute,
-	"POST /api/v1/tenants/:id/leave":                             zhixunKeepRoute,
-	"POST /api/v1/me/invitations/:inv_id/decline":                zhixunKeepRoute,
-	"POST /api/v1/tenants/:id/api-principal-test-token":          zhixunKeepRoute,
-	"POST /api/v1/initialization/initialize/:kbId":               zhixunKeepRoute,
-	"PUT /api/v1/initialization/config/:kbId":                    zhixunKeepRoute,
-	"POST /api/v1/models/catalog/resolve":                        zhixunKeepRoute,
-	"POST /api/v1/image-pipelines/validate":                      zhixunKeepRoute,
+	"POST /api/v1/mcp-endpoints":                                 zhixunSystemAdmin,
+	"PUT /api/v1/mcp-endpoints/:endpoint_id":                     zhixunSystemAdmin,
+	"DELETE /api/v1/mcp-endpoints/:endpoint_id":                  zhixunSystemAdmin,
+	"POST /api/v1/mcp-endpoints/:endpoint_id/rotate-token":       zhixunSystemAdmin,
+	"PUT /api/v1/mcp-services/:id/tool-approvals/:tool_name":     zhixunSystemAdmin,
+	"POST /api/v1/sandbox-configs/:id/skills":                    zhixunSystemAdmin,
+	"POST /api/v1/sandbox-configs/:id/skills/:skillId/reinstall": zhixunSystemAdmin,
+	"POST /api/v1/sandbox-configs/:id/skills/:skillId/guidance":  zhixunSystemAdmin,
+	"POST /api/v1/sandbox-configs/:id/skills/:skillId/stop":      zhixunSystemAdmin,
+	"PATCH /api/v1/sandbox-configs/:id/skills/:skillId":          zhixunSystemAdmin,
+	"DELETE /api/v1/sandbox-configs/:id/skills/:skillId":         zhixunSystemAdmin,
+
+	// These endpoints keep their existing route guards.
+	"POST /api/v1/system/admin/users/create":            zhixunKeepRoute,
+	"PUT /api/v1/tenants/:id/members/:user_id":          zhixunKeepRoute,
+	"DELETE /api/v1/tenants/:id/members/:user_id":       zhixunKeepRoute,
+	"DELETE /api/v1/tenants/:id/invitations/:inv_id":    zhixunKeepRoute,
+	"POST /api/v1/tenants/:id/leave":                    zhixunKeepRoute,
+	"POST /api/v1/me/invitations/:inv_id/decline":       zhixunKeepRoute,
+	"POST /api/v1/tenants/:id/api-principal-test-token": zhixunKeepRoute,
+	"POST /api/v1/initialization/initialize/:kbId":      zhixunKeepRoute,
+	"PUT /api/v1/initialization/config/:kbId":           zhixunKeepRoute,
+	"POST /api/v1/models/catalog/resolve":               zhixunKeepRoute,
+	"POST /api/v1/image-pipelines/validate":             zhixunKeepRoute,
 }
 
 // ZhixunPolicyRoutes lists the protected and explicitly retained method/template pairs.
@@ -169,26 +169,16 @@ func ZhixunBlockAccountRoutes() gin.HandlerFunc {
 func ZhixunAuthorizeRoutes(cfg *config.Config) gin.HandlerFunc {
 	systemAdmin := RequireSystemAdmin(cfg)
 	denyAPIKey := DenyAPIKeyPrincipal()
-	// Embed detail exposes a credential, so enforce its role floor even
-	// when the upstream tenant RBAC rollout flag is in monitor mode.
-	enforceRBAC := true
-	tenant := config.TenantConfig{EnableRBAC: &enforceRBAC}
-	if cfg != nil && cfg.Tenant != nil {
-		tenant.EnableCrossTenantAccess = cfg.Tenant.EnableCrossTenantAccess
-	}
-	workspaceAdmin := RequireRole(types.TenantRoleAdmin, &config.Config{Tenant: &tenant})
 
 	return func(c *gin.Context) {
 		if !zhixun.PolicyEnabled() {
 			return
 		}
 		switch zhixunRoutes[c.Request.Method+" "+c.FullPath()] {
-		case zhixunWorkspaceAdmin:
-			workspaceAdmin(c)
 		case zhixunIntegrationKV:
 			// Use the same normalization as TenantHandler.UpdateTenantKV.
 			switch secutils.SanitizeForLog(c.Param("key")) {
-			case "web-search-config", "parser-engine-config", "storage-engine-config":
+			case "web-search-config", "parser-engine-config", "storage-engine-config", "default-settings":
 				authorizeZhixunSystemAdmin(c, systemAdmin, denyAPIKey)
 			}
 		case zhixunSystemAdmin:

@@ -232,8 +232,7 @@ type UpdateAgentRequest struct {
 // @Success      201      {object}  handler.AgentWriteResponse  "创建的智能体"
 // @Failure      400      {object}  errors.AppError         "请求参数错误"
 // @Security     Bearer
-// @Security     ApiKeyAuth
-// @x-agent      {"id":"agent.create","risk":"write","label_param":"name"}
+// @x-agent      {"id":"agent.create","risk":"write","system_admin":true,"label_param":"name"}
 // @x-agent-hint "Creates a smart-reasoning agent with default settings, owned by the user. It can call MCP services and skills. Configure it afterwards with agent.update, including model_id and, for knowledge search, rerank_model_id. Creating an agent does not mean its model configuration is complete."
 // @Router       /agents [post]
 func (h *CustomAgentHandler) CreateAgent(c *gin.Context) {
@@ -851,8 +850,7 @@ func (h *CustomAgentHandler) DeleteAgent(c *gin.Context) {
 // @Failure      400  {object}  errors.AppError         "请求参数错误"
 // @Failure      404  {object}  errors.AppError         "智能体不存在"
 // @Security     Bearer
-// @Security     ApiKeyAuth
-// @x-agent      {"id":"agent.copy","risk":"write","target":"agent.get","label":"name"}
+// @x-agent      {"id":"agent.copy","risk":"write","system_admin":true,"target":"agent.get","label":"name"}
 // @x-agent-hint "Copies an agent, settings included; the copy belongs to the user."
 // @Router       /agents/{id}/copy [post]
 func (h *CustomAgentHandler) CopyAgent(c *gin.Context) {

@@ -43,7 +43,7 @@ func TestBuiltinInfrastructureWrites(t *testing.T) {
 			require.True(t, ok)
 			assert.Equal(t, tc.risk, op.Risk)
 			assert.Equal(t, tc.method, op.Method)
-			assert.Equal(t, types.TenantRoleAdmin, op.Role)
+			assert.True(t, op.SystemAdmin)
 			assert.ElementsMatch(t, tc.params, paramNames(op))
 			for _, p := range op.Params {
 				secrets := []string{"api_key", "token", "client_secret", "headers", "custom_headers", "envs"}

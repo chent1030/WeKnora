@@ -545,10 +545,11 @@ func validateOperation(op Operation) error {
 	if err != nil {
 		return err
 	}
-	if systemAdminReadRoute(strings.TrimPrefix(op.Route, "/api/v1/")) != op.SystemAdmin {
+	platformRead := systemAdminReadRoute(strings.TrimPrefix(op.Route, "/api/v1/"))
+	if (platformRead || systemAdminInfrastructureRoute(op.Method, op.Route)) != op.SystemAdmin {
 		return fmt.Errorf("route %q requires matching system_admin declaration", op.Route)
 	}
-	if op.SystemAdmin && (op.Risk != RiskRead || op.Method != http.MethodGet) {
+	if platformRead && (op.Risk != RiskRead || op.Method != http.MethodGet) {
 		return fmt.Errorf("system administrator operations must be read-only GET requests")
 	}
 	if readOnlyRouteAreas[area] && op.Risk.Mutates() {
@@ -733,6 +734,40 @@ func (c *Catalog) validateRead(op Operation, id, label, item string, itemType Pa
 		}
 	}
 	return fmt.Errorf("target label %q is not a result field of %q", label, target.ID)
+}
+
+// Zhixun requires system administrator access for these assistant operations.
+// Match the HTTP method so usage reads can continue to use the Viewer role.
+func systemAdminInfrastructureRoute(method, route string) bool {
+	switch method + " " + route {
+	case "POST /api/v1/agents",
+		"POST /api/v1/agents/:id/copy",
+		"GET /api/v1/datasource/:id/resources",
+		"POST /api/v1/datasource/:id/pause",
+		"POST /api/v1/datasource/:id/resume",
+		"POST /api/v1/datasource/:id/sync",
+		"POST /api/v1/datasource/:id/validate",
+		"PATCH /api/v1/datasource/:id/sync-settings",
+		"POST /api/v1/mcp-services",
+		"DELETE /api/v1/mcp-services/:id",
+		"POST /api/v1/mcp-services/:id/test",
+		"PUT /api/v1/mcp-services/:id",
+		"POST /api/v1/models/:id/copy",
+		"DELETE /api/v1/models/:id",
+		"PATCH /api/v1/models/:id",
+		"GET /api/v1/sandbox-configs/:id/skills/:skillId",
+		"POST /api/v1/sandbox-configs/:id/skills",
+		"POST /api/v1/skills/catalog/:id/install",
+		"GET /api/v1/sandbox-configs/:id/skills",
+		"PATCH /api/v1/sandbox-configs/:id/skills/:skillId",
+		"DELETE /api/v1/sandbox-configs/:id/skills/:skillId",
+		"DELETE /api/v1/web-search-providers/:id",
+		"POST /api/v1/web-search-providers/:id/test",
+		"PATCH /api/v1/web-search-providers/:id":
+		return true
+	default:
+		return false
+	}
 }
 
 // systemAdminReadRoute is deliberately exact: no other platform routes are exposed.

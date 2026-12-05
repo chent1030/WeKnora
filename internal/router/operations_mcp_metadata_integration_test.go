@@ -107,6 +107,7 @@ func TestAssistantMCPDirectoryEndToEnd(t *testing.T) {
 	require.NoError(t, repo.Create(ctx, savedService))
 
 	role := types.TenantRoleAdmin
+	systemAdmin := true
 	enforce := true
 	guards := &rbacGuards{cfg: &config.Config{Tenant: &config.TenantConfig{EnableRBAC: &enforce}}}
 	router := gin.New()
@@ -121,6 +122,7 @@ func TestAssistantMCPDirectoryEndToEnd(t *testing.T) {
 			types.Caller{TenantID: identity.TenantID, UserID: identity.UserID, Role: role},
 		)
 		requestCtx = types.WithPrincipal(requestCtx, types.Principal{Type: types.PrincipalWebUser, ID: identity.UserID})
+		requestCtx = context.WithValue(requestCtx, types.SystemAdminContextKey, systemAdmin)
 		requestCtx = context.WithValue(requestCtx, types.TenantIDContextKey, identity.TenantID)
 		c.Set(types.TenantIDContextKey.String(), identity.TenantID)
 		c.Request = c.Request.WithContext(requestCtx)
@@ -232,14 +234,14 @@ func TestAssistantMCPDirectoryEndToEnd(t *testing.T) {
 	require.False(t, run("mcp_service.refresh_metadata").Success)
 	require.Equal(t, before, requests.Load())
 	runtime.Access.Level = types.AssistantAccessAutoWrite
-	role = types.TenantRoleViewer
+	systemAdmin = false
 	denied := run("mcp_service.refresh_metadata")
 	require.False(t, denied.Success)
 	require.Contains(t, denied.Error, "administrator")
 	require.Empty(t, denied.Data)
 	require.Equal(t, before, requests.Load(), "shared refresh must fail before connecting")
 	require.True(t, run("mcp_service.get_metadata").Success)
-	role = types.TenantRoleAdmin
+	systemAdmin = true
 	runtime.Identity.TenantID = 2
 	require.False(t, run("mcp_service.get_metadata").Success)
 	require.False(t, run("mcp_service.refresh_metadata").Success)

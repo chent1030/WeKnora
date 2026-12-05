@@ -152,7 +152,7 @@ type CopyModelRequest struct {
 // @Failure      404      {object}  errors.AppError         "模型不存在"
 // @Security     Bearer
 // @Security     ApiKeyAuth
-// @x-agent {"id":"model.copy","risk":"write","role":"admin","target":"model.get","label":"name"}
+// @x-agent {"id":"model.copy","risk":"write","system_admin":true,"target":"model.get","label":"name"}
 // @x-agent-hint "Copies a workspace-owned model configuration under a required new display_name. Choose model_id from model.list; builtin models cannot be copied. The upstream model name, connection parameters and saved credentials are copied on the backend; never request or resend credentials. The copy is not the default and does not change agent or knowledge base bindings. Active local models are reused without downloading again; copying an unfinished or failed local model starts a background download, so read the returned model_id with model.get until its status is active or download_failed."
 // @Router       /models/{id}/copy [post]
 func (h *ModelHandler) CopyModel(c *gin.Context) {
@@ -899,7 +899,7 @@ type PatchModelRequest struct {
 // @Failure      404      {object}  errors.AppError         "模型不存在"
 // @Security     Bearer
 // @Security     ApiKeyAuth
-// @x-agent      {"id":"model.update","risk":"write","role":"admin","target":"model.get","label":"name"}
+// @x-agent      {"id":"model.update","risk":"write","system_admin":true,"target":"model.get","label":"name"}
 // @x-agent-hint "Renames a model for display or changes its description; its endpoint, key and settings stay as they are. To change those, give the user open_page with model_id."
 // @Router       /models/{id} [patch]
 func (h *ModelHandler) PatchModel(c *gin.Context) {
@@ -962,7 +962,7 @@ func (h *ModelHandler) PatchModel(c *gin.Context) {
 // @Failure      404  {object}  errors.AppError         "模型不存在"
 // @Security     Bearer
 // @Security     ApiKeyAuth
-// @x-agent      {"id":"model.delete","risk":"destructive","role":"admin","target":"model.get","label":"name"}
+// @x-agent      {"id":"model.delete","risk":"destructive","system_admin":true,"target":"model.get","label":"name"}
 // @x-agent-hint "Deletes a model with its saved key. Refused while a knowledge base, agent or long-term memory still uses it; the error names them, so tell the user what to switch first. Cannot be undone."
 // @Router       /models/{id} [delete]
 func (h *ModelHandler) DeleteModel(c *gin.Context) {

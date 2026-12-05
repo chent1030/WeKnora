@@ -14,11 +14,10 @@ func TestSearchProviderOperationsAreScopedAndExcludeSecrets(t *testing.T) {
 	for _, name := range []string{"list", "get", "list_types", "test", "update", "delete"} {
 		op, ok := Builtin().Get("web_search_provider." + name)
 		require.True(t, ok, name)
-		role := types.TenantRoleViewer
-		if name == "update" || name == "delete" || name == "test" {
-			role = types.TenantRoleAdmin
+		assert.Equal(t, name == "update" || name == "delete" || name == "test", op.SystemAdmin)
+		if !op.SystemAdmin {
+			assert.Equal(t, types.TenantRoleViewer, op.Role)
 		}
-		assert.Equal(t, role, op.Role)
 	}
 	get, _ := Builtin().Get("web_search_provider.get")
 	out := projectJSON(t, get, `{
@@ -76,7 +75,7 @@ func TestSearchProviderOperationsAreScopedAndExcludeSecrets(t *testing.T) {
 func TestSyncSettingsCatalogPreservesExplicitValuesAndLimitsSelection(t *testing.T) {
 	op, ok := Builtin().Get("data_source.update_sync")
 	require.True(t, ok)
-	assert.Equal(t, types.TenantRoleAdmin, op.Role)
+	assert.True(t, op.SystemAdmin)
 	assert.Equal(t, RiskWrite, op.Risk)
 	call, err := op.Build(
 		map[string]json.RawMessage{

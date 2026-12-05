@@ -27,7 +27,6 @@ func TestZhixunRoutePolicy(t *testing.T) {
 		{method: "DELETE", template: "/models/:id/credentials/:field", url: "/models/model-1/credentials/token"},
 		{method: "PUT", template: "/sandbox-configs/workspace-policy", url: "/sandbox-configs/workspace-policy"},
 		{method: "POST", template: "/initialization/embedding/test", url: "/initialization/embedding/test"},
-		{method: "POST", template: "/mcp-services/:id/metadata/refresh", url: "/mcp-services/mcp-1/metadata/refresh"},
 		{method: "POST", template: "/web-search-providers", url: "/web-search-providers"},
 		{method: "POST", template: "/vector-stores", url: "/vector-stores"},
 		{method: "PUT", template: "/storage-backends/:id/default", url: "/storage-backends/backend-1/default"},
@@ -38,6 +37,14 @@ func TestZhixunRoutePolicy(t *testing.T) {
 		{method: "PUT", template: "/tenants/kv/:key", url: "/tenants/kv/web-search-config"},
 		{method: "PUT", template: "/tenants/kv/:key", url: "/tenants/kv/parser-engine-config"},
 		{method: "PUT", template: "/tenants/kv/:key", url: "/tenants/kv/storage-engine-config"},
+		{method: "POST", template: "/datasource", url: "/datasource"},
+		{method: "PUT", template: "/datasource/:id", url: "/datasource/ds-1"},
+		{method: "DELETE", template: "/datasource/:id", url: "/datasource/ds-1"},
+		{method: "PUT", template: "/im-channels/:id", url: "/im-channels/im-1"},
+		{method: "POST", template: "/embed-channels/:channel_id/rotate-token", url: "/embed-channels/em-1/rotate-token"},
+		{method: "POST", template: "/mcp-endpoints", url: "/mcp-endpoints"},
+		{method: "PUT", template: "/mcp-services/:id/tool-approvals/:tool_name", url: "/mcp-services/mcp-1/tool-approvals/tool-1"},
+		{method: "POST", template: "/sandbox-configs/:id/skills", url: "/sandbox-configs/sandbox-1/skills"},
 	} {
 		t.Run(route.method+" "+route.url, func(t *testing.T) {
 			t.Setenv("ZHIXUN_POLICY_ENABLED", "false")
@@ -58,14 +65,6 @@ func TestZhixunRoutePolicy(t *testing.T) {
 func TestZhixunPreservesTenantRoutes(t *testing.T) {
 	t.Setenv("ZHIXUN_POLICY_ENABLED", "true")
 	for _, route := range []zhixunPolicyCase{
-		{method: "POST", template: "/datasource", url: "/datasource"},
-		{method: "PUT", template: "/datasource/:id", url: "/datasource/ds-1"},
-		{method: "DELETE", template: "/datasource/:id", url: "/datasource/ds-1"},
-		{method: "PUT", template: "/im-channels/:id", url: "/im-channels/im-1"},
-		{method: "POST", template: "/embed-channels/:channel_id/rotate-token", url: "/embed-channels/em-1/rotate-token"},
-		{method: "POST", template: "/mcp-endpoints", url: "/mcp-endpoints"},
-		{method: "PUT", template: "/mcp-services/:id/tool-approvals/:tool_name", url: "/mcp-services/mcp-1/tool-approvals/tool-1"},
-		{method: "POST", template: "/sandbox-configs/:id/skills", url: "/sandbox-configs/sandbox-1/skills"},
 		{method: "PUT", template: "/tenants/kv/:key", url: "/tenants/kv/assistant-config"},
 		{method: "GET", template: "/tenants/kv/:key", url: "/tenants/kv/storage-engine-config"},
 		{method: "GET", template: "/models", url: "/models"},
@@ -98,33 +97,6 @@ func TestZhixunFlagAndRetainedRoutes(t *testing.T) {
 				w = runZhixunPolicy(t, route, types.TenantRoleAdmin, false, true)
 				require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
 			}
-		})
-	}
-}
-
-func TestZhixunEmbedDetailRequiresAdmin(t *testing.T) {
-	route := zhixunPolicyCase{method: "GET", template: "/embed-channels/:channel_id", url: "/embed-channels/em-1"}
-	for _, tc := range []struct {
-		name    string
-		enabled string
-		role    types.TenantRole
-		status  int
-	}{
-		{name: "disabled viewer", enabled: "false", role: types.TenantRoleViewer, status: http.StatusNoContent},
-		{name: "enabled viewer", enabled: "true", role: types.TenantRoleViewer, status: http.StatusForbidden},
-		{name: "enabled admin", enabled: "true", role: types.TenantRoleAdmin, status: http.StatusNoContent},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("ZHIXUN_POLICY_ENABLED", tc.enabled)
-			cfg := cfgRBAC(false)
-			engine := gin.New()
-			engine.Use(ZhixunAuthorizeRoutes(cfg))
-			engine.GET("/api/v1"+route.template, RequireRole(types.TenantRoleViewer, cfg), zhixunNoContent)
-			req := httptest.NewRequest(route.method, "/api/v1"+route.url, nil)
-			ctx := context.WithValue(req.Context(), types.TenantRoleContextKey, tc.role)
-			w := httptest.NewRecorder()
-			engine.ServeHTTP(w, req.WithContext(ctx))
-			require.Equal(t, tc.status, w.Code, w.Body.String())
 		})
 	}
 }

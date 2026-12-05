@@ -189,7 +189,7 @@ type catalogInstallResponse struct {
 // @Success      202  {object}  handler.catalogInstallResponse
 // @Security     Bearer
 // @Security     ApiKeyAuth
-// @x-agent      {"id":"skill.install_catalog","risk":"write","role":"admin","target":"skill.get_catalog","label":"name","always_confirm":true,"root":""}
+// @x-agent      {"id":"skill.install_catalog","risk":"write","system_admin":true,"target":"skill.get_catalog","label":"name","always_confirm":true,"root":""}
 // @x-agent-hint "Installs a workspace skill from skill.list_catalog onto sandboxes, reusing its stored bundle. Like skill.install it runs as root in each image and always asks the user, and each install takes minutes; check them with skill.list_installed."
 // @Router       /skills/catalog/{id}/install [post]
 func (h *SkillHandler) InstallCatalog(c *gin.Context) {

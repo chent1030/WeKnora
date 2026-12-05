@@ -19,7 +19,7 @@ import (
 // Mutating routes use OwnedAgentOrAdmin: the original creator can edit
 // their agent, otherwise Admin+ is required. Built-in agents
 // (IsBuiltin=true) have an empty creator and are always Admin+. Reads
-// are Viewer+, copy is Contributor+ (the copy is owned by the caller).
+// are Viewer+. Creation and copying require a system administrator.
 func RegisterCustomAgentRoutes(r *gin.RouterGroup, agentHandler *handler.CustomAgentHandler, g *rbacGuards) {
 	agents := g.apiKeyGroup(r.Group("/agents"), apiKeyFullAccess())
 	// agentsRead are the agent read endpoints. They stay full-access only for
@@ -36,8 +36,8 @@ func RegisterCustomAgentRoutes(r *gin.RouterGroup, agentHandler *handler.CustomA
 		agentsRead.GET("/type-presets", g.Viewer(), agentHandler.GetAgentTypePresets)
 		// List the built-in tools an agent may select — Viewer+
 		agentsRead.GET("/tools", g.Viewer(), agentHandler.GetAgentTools)
-		// Create custom agent — Contributor+
-		agentsWrite.POST("", g.Contributor(), agentHandler.CreateAgent)
+		// Create custom agent — SystemAdmin, browser principals only
+		agentsWrite.POST("", g.SystemAdmin(), middleware.DenyAPIKeyPrincipal(), agentHandler.CreateAgent)
 		// List all agents (including built-in) — Viewer+
 		agentsRead.GET("", g.Viewer(), agentHandler.ListAgents)
 		// Get agent by ID — Viewer+
@@ -48,8 +48,8 @@ func RegisterCustomAgentRoutes(r *gin.RouterGroup, agentHandler *handler.CustomA
 		agentsWrite.PATCH("/:id", g.OwnedAgentOrAdmin(), agentHandler.PatchAgent)
 		// Delete agent — creator OR Admin+
 		agentsWrite.DELETE("/:id", g.OwnedAgentOrAdmin(), agentHandler.DeleteAgent)
-		// Copy agent — Contributor+ (copy is owned by the caller)
-		agentsWrite.POST("/:id/copy", g.Contributor(), agentHandler.CopyAgent)
+		// Copy agent — SystemAdmin (copy is owned by the caller)
+		agentsWrite.POST("/:id/copy", g.SystemAdmin(), middleware.DenyAPIKeyPrincipal(), agentHandler.CopyAgent)
 	}
 	// Registered outside the group to avoid Gin route conflict with /agents/:id/shares in organization routes
 	g.apiKeyRoute(r, http.MethodGet, "/agents/:id/suggested-questions",
@@ -87,14 +87,14 @@ func RegisterSkillRoutes(r *gin.RouterGroup, skillHandler *handler.SkillHandler,
 		skills.GET("/catalog", g.Viewer(), skillHandler.ListCatalog)
 		skills.GET("/catalog/:id", g.Viewer(), skillHandler.GetCatalog)
 	}
-	// Catalog writes bake into sandbox images; scoped API keys cannot hold them.
+	// Only system administrators can install, register, delete or inspect skill source files.
 	catalogWrite := g.apiKeyGroup(r.Group("/skills/catalog"), apiKeyFullAccess())
 	{
-		catalogWrite.POST("", g.Admin(), skillHandler.RegisterCatalog)
-		catalogWrite.POST("/:id/install", g.Admin(), skillHandler.InstallCatalog)
-		catalogWrite.GET("/:id/files", g.Admin(), skillHandler.ListCatalogFiles)
-		catalogWrite.GET("/:id/files/content", g.Admin(), skillHandler.GetCatalogFile)
-		catalogWrite.DELETE("/:id", g.Admin(), skillHandler.DeleteCatalog)
+		catalogWrite.POST("", g.SystemAdmin(), skillHandler.RegisterCatalog)
+		catalogWrite.POST("/:id/install", g.SystemAdmin(), skillHandler.InstallCatalog)
+		catalogWrite.GET("/:id/files", g.SystemAdmin(), skillHandler.ListCatalogFiles)
+		catalogWrite.GET("/:id/files/content", g.SystemAdmin(), skillHandler.GetCatalogFile)
+		catalogWrite.DELETE("/:id", g.SystemAdmin(), skillHandler.DeleteCatalog)
 	}
 }
 
@@ -278,21 +278,22 @@ func RegisterEmbedPublicRoutes(
 
 // RegisterEmbedChannelRoutes registers authenticated embed channel management routes.
 func RegisterEmbedChannelRoutes(r *gin.RouterGroup, embedHandler *handler.EmbedChannelHandler, g *rbacGuards) {
+	// Only system administrators configure publishing channels.
 	if embedHandler == nil {
 		return
 	}
 	agentEmbed := g.apiKeyGroup(r.Group("/agents/:id/embed-channels"), apiKeyManageChannels(apiKeyFullAccess()))
 	{
-		agentEmbed.POST("", g.Admin(), embedHandler.CreateEmbedChannel)
+		agentEmbed.POST("", g.SystemAdmin(), embedHandler.CreateEmbedChannel)
 		agentEmbed.GET("", g.Viewer(), embedHandler.ListEmbedChannels)
 	}
 	channels := g.apiKeyGroup(r.Group("/embed-channels"), apiKeyManageChannels(apiKeyFullAccess()))
 	{
 		channels.GET("", g.Viewer(), embedHandler.ListAllEmbedChannels)
-		channels.GET("/:channel_id", g.Viewer(), embedHandler.GetEmbedChannel)
-		channels.PUT("/:channel_id", g.Admin(), embedHandler.UpdateEmbedChannel)
-		channels.DELETE("/:channel_id", g.Admin(), embedHandler.DeleteEmbedChannel)
-		channels.POST("/:channel_id/rotate-token", g.Admin(), embedHandler.RotateEmbedToken)
+		channels.GET("/:channel_id", g.SystemAdmin(), embedHandler.GetEmbedChannel)
+		channels.PUT("/:channel_id", g.SystemAdmin(), embedHandler.UpdateEmbedChannel)
+		channels.DELETE("/:channel_id", g.SystemAdmin(), embedHandler.DeleteEmbedChannel)
+		channels.POST("/:channel_id/rotate-token", g.SystemAdmin(), embedHandler.RotateEmbedToken)
 		channels.POST("/:channel_id/preview-session", g.Viewer(), embedHandler.IssuePreviewSession)
 		channels.GET("/:channel_id/stats", g.Viewer(), embedHandler.GetEmbedChannelStats)
 	}
@@ -317,7 +318,7 @@ func RegisterIMChannelRoutes(r *gin.RouterGroup, imHandler *handler.IMHandler, g
 	// Channel CRUD under agents
 	agentChannels := g.apiKeyGroup(r.Group("/agents/:id/im-channels"), apiKeyManageChannels(apiKeyFullAccess()))
 	{
-		agentChannels.POST("", g.Admin(), imHandler.CreateIMChannel)
+		agentChannels.POST("", g.SystemAdmin(), imHandler.CreateIMChannel)
 		agentChannels.GET("", g.Viewer(), imHandler.ListIMChannels)
 	}
 
@@ -325,17 +326,17 @@ func RegisterIMChannelRoutes(r *gin.RouterGroup, imHandler *handler.IMHandler, g
 	channels := g.apiKeyGroup(r.Group("/im-channels"), apiKeyManageChannels(apiKeyFullAccess()))
 	{
 		channels.GET("", g.Viewer(), imHandler.ListAllIMChannels)
-		channels.PUT("/:id", g.Admin(), imHandler.UpdateIMChannel)
-		channels.DELETE("/:id", g.Admin(), imHandler.DeleteIMChannel)
-		channels.POST("/:id/toggle", g.Admin(), imHandler.ToggleIMChannel)
+		channels.PUT("/:id", g.SystemAdmin(), imHandler.UpdateIMChannel)
+		channels.DELETE("/:id", g.SystemAdmin(), imHandler.DeleteIMChannel)
+		channels.POST("/:id/toggle", g.SystemAdmin(), imHandler.ToggleIMChannel)
 	}
 
-	// WeChat QR code login (requires authentication) — Admin+: a successful
+	// WeChat QR code login (requires authentication) — system administrators only: a successful
 	// scan binds a personal WeChat account to the tenant.
 	wechatGroup := g.apiKeyGroup(r.Group("/wechat"), apiKeyManageChannels(apiKeyFullAccess()))
 	{
-		wechatGroup.POST("/qrcode", g.Admin(), imHandler.WeChatGetQRCode)
-		wechatGroup.POST("/qrcode/status", g.Admin(), imHandler.WeChatPollQRCodeStatus)
+		wechatGroup.POST("/qrcode", g.SystemAdmin(), imHandler.WeChatGetQRCode)
+		wechatGroup.POST("/qrcode/status", g.SystemAdmin(), imHandler.WeChatPollQRCodeStatus)
 	}
 }
 

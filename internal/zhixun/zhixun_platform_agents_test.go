@@ -2,6 +2,8 @@ package zhixun_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -74,6 +76,7 @@ func platformTestStore(t *testing.T) (*zhixun.PlatformAgents, *gorm.DB, func(str
 	}
 	migrate("000138_zx_uaa.up")
 	migrate("000139_zx_agent_access.up")
+	migrate("000140_zx_role_agent_tenant_grants.up")
 	require.NoError(t, db.Exec(`INSERT INTO zx_uaa_tenants VALUES ('', 1), ('tenant-a', 2), ('tenant-b', 3);
 		INSERT INTO zx_user_roles VALUES ('manager', 2, 'quality', now()), ('unscoped', NULL, 'quality', now());`).Error)
 	return zhixun.NewPlatformAgents(db), db, migrate
@@ -229,12 +232,14 @@ func TestZhixunPlatformAgentMigrationRollback(t *testing.T) {
 	agents, db, migrate := platformTestStore(t)
 	admin := platformTestCaller(agents, "admin", 1, true)
 	require.NoError(t, agents.Publish(admin, "agent", true))
+	migrate("000140_zx_role_agent_tenant_grants.down")
 	migrate("000139_zx_agent_access.down")
 	var removed bool
 	require.NoError(t, db.Raw(`SELECT to_regclass('zx_role_agent_grants') IS NULL
 		AND to_regclass('zx_agent_access_requests') IS NULL AND to_regclass('zx_user_agent_grants') IS NULL`).Scan(&removed).Error)
 	require.True(t, removed)
 	migrate("000139_zx_agent_access.up")
+	migrate("000140_zx_role_agent_tenant_grants.up")
 	catalog, err := agents.Catalog(admin, true)
 	require.NoError(t, err)
 	require.Len(t, catalog, 2)
@@ -276,4 +281,89 @@ func TestZhixunPlatformAgentKBReadAndQAScope(t *testing.T) {
 	adminRequest := access.KBRequest{Caller: types.CallerFromContext(admin)}
 	_, err = access.ResolveKB(admin, adminRequest, kb, types.OrgRoleViewer, nil, nil)
 	require.NoError(t, err)
+}
+
+func TestTenantPlatformAgentManagement(t *testing.T) {
+	t.Setenv("ZHIXUN_UAA_ENABLED", "false")
+	agents, db, migrate := platformTestStore(t)
+	system := platformTestCaller(agents, "admin", 1, true)
+	admin := types.WithCaller(platformTestCaller(agents, "admin", 2, false), types.Caller{
+		UserID: "admin", TenantID: 2, Role: types.TenantRoleAdmin,
+	})
+	memberA := platformTestCaller(agents, "manager", 2, false)
+	memberB := platformTestCaller(agents, "other", 3, false)
+
+	migrate("000140_zx_role_agent_tenant_grants.down")
+	require.NoError(t, db.Exec(`INSERT INTO zx_role_agent_grants (source_tenant_id, agent_id, role_key)
+        VALUES (1, 'agent', ''), (1, 'agent', 'legacy');
+        INSERT INTO users VALUES ('other');
+		INSERT INTO zx_user_roles (user_id, tenant_id, role_key, synced_at) VALUES
+            ('other', 3, 'quality', now()), ('other', 3, 'legacy', now())`).Error)
+	migrate("000140_zx_role_agent_tenant_grants.up")
+	catalog, err := agents.Catalog(memberB, false)
+	require.NoError(t, err)
+	require.Len(t, catalog, 1)
+	require.True(t, catalog[0].Authorized)
+	require.NoError(t, agents.ChangeRoleGrant(system, "agent", "legacy", false))
+
+	require.ErrorIs(t, agents.ChangeTenantRoleGrant(memberA, "agent", "quality", true), zhixun.ErrPlatformAgentForbidden)
+	require.ErrorIs(t, agents.ChangeTenantRoleGrant(admin, "draft", "quality", true), zhixun.ErrPlatformAgentUnavailable)
+	require.NoError(t, agents.ChangeTenantRoleGrant(admin, "agent", "quality", true))
+	roles, err := agents.TenantRoles(admin)
+	require.NoError(t, err)
+	require.Equal(t, []zhixun.TenantRole{{Key: "quality"}}, roles)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"items":[{"key":"viewer","display_name":"Viewer"},{"key":"auditor","display_name":"Auditor"}]}`))
+	}))
+	defer server.Close()
+	t.Setenv("ZHIXUN_UAA_ENABLED", "true")
+	t.Setenv("ZHIXUN_UAA_ISSUER", server.URL)
+	t.Setenv("ZHIXUN_UAA_CLIENT_ID", "tenant-role-test")
+	t.Setenv("ZHIXUN_UAA_CLIENT_SECRET", "test-secret")
+	roles, err = agents.TenantRoles(admin)
+	require.NoError(t, err)
+	require.Equal(t, []zhixun.TenantRole{
+		{Key: "auditor", DisplayName: "Auditor"},
+		{Key: "viewer", DisplayName: "Viewer"},
+		{Key: "quality"},
+	}, roles)
+	assignments, err := agents.TenantCatalog(admin)
+	require.NoError(t, err)
+	require.Len(t, assignments, 1)
+	require.Equal(t, []string{"quality"}, assignments[0].RoleGrants)
+	keys, err := agents.TenantRoleGrants(admin, "agent")
+	require.NoError(t, err)
+	require.Equal(t, []string{"quality"}, keys)
+	catalog, err = agents.Catalog(memberA, false)
+	require.NoError(t, err)
+	require.True(t, catalog[0].Authorized)
+	catalog, err = agents.Catalog(memberB, false)
+	require.NoError(t, err)
+	require.False(t, catalog[0].Authorized)
+
+	foreign, err := agents.RequestAccess(memberB, "agent", "")
+	require.NoError(t, err)
+	local, err := agents.RequestAccess(platformTestCaller(agents, "viewer", 2, false), "agent", "")
+	require.NoError(t, err)
+	queue, err := agents.Requests(admin, true, 20, 0)
+	require.NoError(t, err)
+	require.Len(t, queue, 1)
+	require.Equal(t, local, queue[0].ID)
+	require.ErrorIs(t, agents.Review(admin, foreign, "approved", ""), zhixun.ErrPlatformAgentForbidden)
+	require.NoError(t, agents.Review(admin, local, "approved", ""))
+	require.NoError(t, agents.Review(system, foreign, "approved", ""))
+	require.ErrorIs(t, agents.Revoke(admin, foreign), zhixun.ErrPlatformAgentForbidden)
+	require.NoError(t, agents.Revoke(admin, local))
+
+	require.NoError(t, agents.Publish(system, "agent", false))
+	assignments, err = agents.TenantCatalog(admin)
+	require.NoError(t, err)
+	require.Len(t, assignments, 1)
+	require.Equal(t, "agent", assignments[0].ID)
+	require.False(t, assignments[0].Published)
+	require.Equal(t, []string{"quality"}, assignments[0].RoleGrants)
+	require.NoError(t, agents.ChangeTenantRoleGrant(admin, "agent", "quality", false))
+	assignments, err = agents.TenantCatalog(admin)
+	require.NoError(t, err)
+	require.Empty(t, assignments)
 }

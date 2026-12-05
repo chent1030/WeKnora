@@ -331,7 +331,7 @@ func NewRouter(params RouterParams) *gin.Engine {
 		RegisterUserFavoriteRoutes(v1, params.UserFavoriteHandler, rbacGuards)
 		RegisterSkillRoutes(v1, params.SkillHandler, rbacGuards)
 		RegisterOrganizationRoutes(v1, params.OrganizationHandler, rbacGuards)
-		registerZhixunPlatformAgentRoutes(v1, params.AgentShareService) // zhixun hook: mount catalog and review routes.
+		registerZhixunPlatformAgentRoutes(v1, params.AgentShareService, rbacGuards) // zhixun hook: mount catalog and review routes.
 		RegisterIMChannelRoutes(v1, params.IMHandler, rbacGuards)
 		RegisterEmbedChannelRoutes(v1, params.EmbedChannelHandler, rbacGuards)
 		RegisterMCPEndpointRoutes(v1, params.MCPEndpointHandler, rbacGuards)

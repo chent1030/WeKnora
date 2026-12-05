@@ -351,19 +351,17 @@ func (h *SystemHandler) runDeepSandboxCheck(
 }
 
 // egressProbeTargets are tried in order; the first reachable one passes
-// egress_available. Domestic and international endpoints cover regional
-// egress policies without requiring both to succeed.
+// egress_available. Both HTTPS targets are hosted by services in mainland China.
 var egressProbeTargets = []struct {
 	label string
 	url   string
 }{
-	{label: "cn:baidu", url: "https://www.baidu.com"},
-	{label: "intl:1.1.1.1", url: "https://1.1.1.1"},
+	{label: "cn:taobao", url: "https://www.taobao.com"},
+	{label: "cn:aliyun-mirror", url: "https://mirrors.aliyun.com"},
 }
 
 // probeSandboxEgress verifies the sandbox can reach the public internet.
-// Any single target succeeding is enough — skill installs only need some
-// outbound path, not both CN and international reachability.
+// A successful HTTPS HEAD request to either target passes the check.
 func (h *SystemHandler) probeSandboxEgress(
 	ctx context.Context,
 	client sandbox.RemoteSandboxClient,
@@ -371,8 +369,7 @@ func (h *SystemHandler) probeSandboxEgress(
 	policy sandbox.RemoteNetworkPolicy,
 	result *SandboxCheckResponse,
 ) {
-	// Echo which target succeeded so the UI message is actionable when
-	// only one region is reachable. First success exits 0 immediately.
+	// Report the first reachable target in the UI.
 	var b strings.Builder
 	for _, target := range egressProbeTargets {
 		fmt.Fprintf(&b,
@@ -402,7 +399,7 @@ func (h *SystemHandler) probeSandboxEgress(
 			msg = strings.TrimSpace(execResult.Stdout)
 		}
 		if msg == "" {
-			msg = "国内与国际探测目标均不可达"
+			msg = "所有出网探测目标均不可达"
 		}
 		reportEgressProbe(result, policy, false, msg, latency)
 	default:

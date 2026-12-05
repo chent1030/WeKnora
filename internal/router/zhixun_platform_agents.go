@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -51,7 +52,7 @@ func zhixunInvalidAgentInput(c *gin.Context) {
 	c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "参数无效"})
 }
 
-func registerZhixunPlatformAgentRoutes(r *gin.RouterGroup, service interfaces.AgentShareService) {
+func registerZhixunPlatformAgentRoutes(r *gin.RouterGroup, service interfaces.AgentShareService, g *rbacGuards) {
 	agents := platformAgentsFromService(service)
 	if !agents.Enabled() {
 		return
@@ -85,7 +86,7 @@ func registerZhixunPlatformAgentRoutes(r *gin.RouterGroup, service interfaces.Ag
 		}
 	})
 	admin.GET("/agent-access-requests", zhixunRequestList(agents, true))
-	admin.PUT("/agent-access-requests/:id/review", func(c *gin.Context) {
+	review := func(c *gin.Context) {
 		var input struct {
 			Status string `json:"status" binding:"required,oneof=approved rejected"`
 			Note   string `json:"note" binding:"max=1000"`
@@ -96,15 +97,17 @@ func registerZhixunPlatformAgentRoutes(r *gin.RouterGroup, service interfaces.Ag
 			return
 		}
 		zhixunAgentReply(c, nil, agents.Review(c.Request.Context(), id.String(), input.Status, strings.TrimSpace(input.Note)))
-	})
-	admin.DELETE("/agent-access-requests/:id/grant", func(c *gin.Context) {
+	}
+	admin.PUT("/agent-access-requests/:id/review", review)
+	revoke := func(c *gin.Context) {
 		id, err := uuid.Parse(c.Param("id"))
 		if err != nil {
 			zhixunInvalidAgentInput(c)
 			return
 		}
 		zhixunAgentReply(c, nil, agents.Revoke(c.Request.Context(), id.String()))
-	})
+	}
+	admin.DELETE("/agent-access-requests/:id/grant", revoke)
 	admin.GET("/platform-agents", func(c *gin.Context) {
 		list, err := agents.Catalog(c.Request.Context(), true)
 		zhixunAgentReply(c, list, err)
@@ -123,7 +126,36 @@ func registerZhixunPlatformAgentRoutes(r *gin.RouterGroup, service interfaces.Ag
 		list, err := agents.RoleGrants(c.Request.Context(), c.Param("id"))
 		zhixunAgentReply(c, list, err)
 	})
-	admin.PUT("/platform-agents/:id/role-grants", func(c *gin.Context) {
+	admin.PUT("/platform-agents/:id/role-grants", zhixunChangeRoleGrant(agents.ChangeRoleGrant))
+
+	tenant := group.Group("/tenant-admin", g.AdminOrSystemAdmin())
+	tenant.GET("/roles", func(c *gin.Context) {
+		ctx := c.Request.Context()
+		if raw, present := c.GetQuery("tenant_id"); present {
+			id, err := strconv.ParseUint(raw, 10, 64)
+			if err != nil || id == 0 {
+				zhixunInvalidAgentInput(c)
+				return
+			}
+			roles, err := agents.TenantRoles(ctx, id)
+			zhixunAgentReply(c, roles, err)
+			return
+		}
+		roles, err := agents.TenantRoles(ctx)
+		zhixunAgentReply(c, roles, err)
+	})
+	tenant.GET("/platform-agents", func(c *gin.Context) {
+		list, err := agents.TenantCatalog(c.Request.Context())
+		zhixunAgentReply(c, list, err)
+	})
+	tenant.PUT("/platform-agents/:id/role-grants", zhixunChangeRoleGrant(agents.ChangeTenantRoleGrant))
+	tenant.GET("/agent-access-requests", zhixunRequestList(agents, true))
+	tenant.PUT("/agent-access-requests/:id/review", review)
+	tenant.DELETE("/agent-access-requests/:id/grant", revoke)
+}
+
+func zhixunChangeRoleGrant(change func(context.Context, string, string, bool) error) gin.HandlerFunc {
+	return func(c *gin.Context) {
 		var input struct {
 			RoleKey string `json:"role_key" binding:"required,max=255"`
 			Granted *bool  `json:"granted" binding:"required"`
@@ -132,8 +164,8 @@ func registerZhixunPlatformAgentRoutes(r *gin.RouterGroup, service interfaces.Ag
 			zhixunInvalidAgentInput(c)
 			return
 		}
-		zhixunAgentReply(c, nil, agents.ChangeRoleGrant(c.Request.Context(), c.Param("id"), strings.TrimSpace(input.RoleKey), *input.Granted))
-	})
+		zhixunAgentReply(c, nil, change(c.Request.Context(), c.Param("id"), strings.TrimSpace(input.RoleKey), *input.Granted))
+	}
 }
 
 func zhixunRequestList(agents *zhixun.PlatformAgents, admin bool) gin.HandlerFunc {

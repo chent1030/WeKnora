@@ -74,7 +74,7 @@ const platformAgentsQuery = `
 	               AND p.agent_id = a.id AND p.role_key = '') AS published,
 	       (EXISTS (SELECT 1 FROM zx_role_agent_grants g
 	                JOIN zx_user_roles r ON r.role_key = g.role_key AND r.user_id = ? AND r.tenant_id = ?
-	                WHERE g.source_tenant_id = a.tenant_id AND g.agent_id = a.id AND g.role_key <> '')
+	                WHERE g.source_tenant_id = a.tenant_id AND g.agent_id = a.id AND g.role_key <> '' AND g.tenant_id IN (0, r.tenant_id))
 	        OR EXISTS (SELECT 1 FROM zx_user_agent_grants g
 	                   WHERE g.user_id = ? AND g.tenant_id = ? AND g.source_tenant_id = a.tenant_id AND g.agent_id = a.id)) AS authorized,
 	       (SELECT status FROM zx_agent_access_requests r WHERE r.user_id = ? AND r.tenant_id = ?

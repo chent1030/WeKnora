@@ -117,10 +117,10 @@ func TestZhixunAuthorizationRunsAfterAuth(t *testing.T) {
 		{
 			name: "Viewer denied embed detail", enabled: "true", token: "viewer",
 			path: "/embed-channels/channel-1", method: http.MethodGet, status: http.StatusForbidden,
-			body: "insufficient workspace role",
+			body: "system administrator required",
 		},
 		{
-			name: "Admin reaches embed detail", enabled: "true", token: "admin",
+			name: "system administrator reaches embed detail", enabled: "true", token: "system",
 			path: "/embed-channels/channel-1", method: http.MethodGet, status: http.StatusOK,
 			body: "publish_token",
 		},
@@ -191,4 +191,39 @@ func TestZhixunRouteCoverage(t *testing.T) {
 	}
 	slices.Sort(unclassified)
 	t.Logf("Warning: %d write routes have no explicit Zhixun policy:\n%s", len(unclassified), strings.Join(unclassified, "\n"))
+}
+
+func TestZhixunSkillCatalogConfigurationRequiresSystemAdmin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	enforce := true
+	g := &rbacGuards{cfg: &config.Config{Tenant: &config.TenantConfig{EnableRBAC: &enforce}}}
+	for _, tc := range []struct {
+		name        string
+		method      string
+		path        string
+		role        types.TenantRole
+		systemAdmin bool
+		want        int
+	}{
+		{"tenant admin cannot install", http.MethodPost, "/skills/catalog/skill-1/install", types.TenantRoleAdmin, false, http.StatusForbidden},
+		{"tenant owner cannot delete", http.MethodDelete, "/skills/catalog/skill-1", types.TenantRoleOwner, false, http.StatusForbidden},
+		{"system admin reaches install handler", http.MethodPost, "/skills/catalog/skill-1/install", types.TenantRoleViewer, true, http.StatusInternalServerError},
+		{"viewer can read catalog", http.MethodGet, "/skills/catalog", types.TenantRoleViewer, false, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(middleware.ErrorHandler(), func(c *gin.Context) {
+				ctx := types.WithCaller(c.Request.Context(), types.Caller{UserID: "user-1", TenantID: 1, Role: tc.role})
+				ctx = context.WithValue(ctx, types.SystemAdminContextKey, tc.systemAdmin)
+				c.Request = c.Request.WithContext(ctx)
+			})
+			RegisterSkillRoutes(engine.Group("/api/v1"), &handler.SkillHandler{}, g)
+			w := httptest.NewRecorder()
+			engine.ServeHTTP(w, httptest.NewRequest(tc.method, "/api/v1"+tc.path, nil))
+			require.Equal(t, tc.want, w.Code, w.Body.String())
+			if tc.systemAdmin {
+				require.Contains(t, w.Body.String(), "skill catalog is not configured")
+			}
+		})
+	}
 }

@@ -41,9 +41,9 @@ import (
 //	NO  — Tenant-wide infrastructure: Model, VectorStore, IM channel,
 //	      WebSearchProvider, DataSource, MCPService, WeKnoraCloud
 //	      credentials.
-//	      => Mutating routes use Admin().
+//	      => Configuration routes use SystemAdmin().
 //	      There is no "creator-of-the-vector-store" concept; configuring
-//	      it affects everyone, so only Admin+ may touch it.
+//	      it affects everyone, so Zhixun reserves configuration for system administrators.
 //
 //	ENTRY POINT — Routes that CREATE a new owned resource (POST
 //	      /knowledge-bases, POST /agents).
@@ -72,14 +72,14 @@ import (
 // ------------------------------------
 // The user never sees the guard names. They see this:
 //
-//   - As Owner / Admin: I can manage everything in my tenant.
+//   - As Owner / Admin: I can manage tenant business resources.
 //   - As Contributor: I can manage what I created. Other people's
 //     resources behave like read-only, regardless of which UI tab.
 //   - As Viewer: read everything, mutate nothing.
 //   - Creating new resources (KB, agent, chat session) requires being
 //     at least Contributor.
 //   - Configuring tenant infrastructure (models, vector stores, IM,
-//     etc.) requires Admin+.
+//     etc.) requires system administrator privileges.
 //
 // If a route makes a Contributor surprised that they CAN'T do
 // something they own, the gate is too tight (probably Admin where it

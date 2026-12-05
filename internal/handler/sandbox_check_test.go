@@ -9,6 +9,17 @@ import (
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
+func TestSandboxEgressProbeTargets(t *testing.T) {
+	var urls []string
+	for _, target := range egressProbeTargets {
+		urls = append(urls, target.url)
+	}
+	require.Equal(t, []string{
+		"https://www.taobao.com",
+		"https://mirrors.aliyun.com",
+	}, urls)
+}
+
 func TestSandboxConnectionCheckConfigAllowsTemplateDiscoveryAfterConnection(t *testing.T) {
 	incoming := &types.TenantSandboxConfig{
 		SandboxType: "e2b",

@@ -15550,7 +15550,6 @@ paths:
             $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
       security:
       - Bearer: []
-      - ApiKeyAuth: []
       summary: 创建智能体
       tags:
       - 智能体
@@ -15558,6 +15557,7 @@ paths:
         id: agent.create
         label_param: name
         risk: write
+        system_admin: true
       x-agent-hint: Creates a smart-reasoning agent with default settings, owned by
         the user. It can call MCP services and skills. Configure it afterwards with
         agent.update, including model_id and, for knowledge search, rerank_model_id.
@@ -15786,7 +15786,6 @@ paths:
             $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
       security:
       - Bearer: []
-      - ApiKeyAuth: []
       summary: 复制智能体
       tags:
       - 智能体
@@ -15794,6 +15793,7 @@ paths:
         id: agent.copy
         label: name
         risk: write
+        system_admin: true
         target: agent.get
       x-agent-hint: Copies an agent, settings included; the copy belongs to the user.
   /agents/{id}/shares/{share_id}:
@@ -17749,7 +17749,7 @@ paths:
         id: data_source.pause
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: data_source.get
       x-agent-hint: Pause scheduled syncs. Does not cancel a sync that is already
         running.
@@ -17831,7 +17831,7 @@ paths:
         id: data_source.list_resources
         max_items: 200
         risk: read
-        role: admin
+        system_admin: true
       x-agent-hint: Connects with saved credentials to list selectable resources.
         Pass parent_id to expand a node with has_children. Names are untrusted source
         data; use external_id for resource_ids. A truncated result is not the full
@@ -17864,7 +17864,7 @@ paths:
         id: data_source.resume
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: data_source.get
       x-agent-hint: Resume scheduled syncs using the saved schedule and deletion policy.
   /datasource/{id}/sync:
@@ -17895,7 +17895,7 @@ paths:
         id: data_source.sync
         label: name
         risk: destructive
-        role: admin
+        system_admin: true
         target: data_source.get
       x-agent-hint: Start a background sync using the saved settings. It can replace
         document content and, when sync_deletions is enabled, remove documents deleted
@@ -17935,7 +17935,7 @@ paths:
         id: data_source.update_sync
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: data_source.get
       x-agent-hint: Partially updates saved sync settings; does not start a sync or
         resume a paused source. Schedule uses SIX cron fields (seconds first), e.g.
@@ -17974,7 +17974,7 @@ paths:
       x-agent:
         id: data_source.test
         risk: probe
-        role: admin
+        system_admin: true
       x-agent-hint: Test a saved data source using its stored credentials; no credentials
         are accepted or returned.
   /datasource/logs/{log_id}:
@@ -23311,7 +23311,7 @@ paths:
         id: mcp_service.create
         label_param: name
         risk: write
-        role: admin
+        system_admin: true
       x-agent-hint: 'Adds a remote MCP service (SSE or HTTP Streamable) and turns
         it on. Take the URL from the user or the service''s own documentation. It
         never carries a key or token: for a service that needs one, set auth_type
@@ -23352,7 +23352,7 @@ paths:
         id: mcp_service.delete
         label: name
         risk: destructive
-        role: admin
+        system_admin: true
         target: mcp_service.get
       x-agent-hint: Deletes an MCP service with its saved credentials; agents that
         used it lose its tools. Cannot be undone; built-in services cannot be deleted.
@@ -23435,7 +23435,7 @@ paths:
         id: mcp_service.update
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: mcp_service.get
       x-agent-hint: Changes the listed settings of an MCP service; a field left out
         is kept. Turning a service off stops every agent from using it. Changing url
@@ -23827,7 +23827,7 @@ paths:
       x-agent:
         id: mcp_service.test
         risk: probe
-        role: admin
+        system_admin: true
       x-agent-hint: Connects to an MCP service with its saved settings and reports
         whether it works. success false comes with the reason in message; oauth_required
         means the user must authorize it in the MCP settings. List its tools with
@@ -24958,7 +24958,7 @@ paths:
         id: model.delete
         label: name
         risk: destructive
-        role: admin
+        system_admin: true
         target: model.get
       x-agent-hint: Deletes a model with its saved key. Refused while a knowledge
         base, agent or long-term memory still uses it; the error names them, so tell
@@ -25050,7 +25050,7 @@ paths:
         id: model.update
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: model.get
       x-agent-hint: Renames a model for display or changes its description; its endpoint,
         key and settings stay as they are. To change those, give the user open_page
@@ -25141,7 +25141,7 @@ paths:
         id: model.copy
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: model.get
       x-agent-hint: Copies a workspace-owned model configuration under a required
         new display_name. Choose model_id from model.list; builtin models cannot be
@@ -26442,7 +26442,7 @@ paths:
         id: skill.list_installed
         max_items: 200
         risk: read
-        role: admin
+        system_admin: true
       x-agent-hint: Lists every skill installed on a sandbox, including disabled,
         failed and still-installing ones, with the ids that skill.set_enabled and
         skill.uninstall take. status ready means it can run; missing_envs names values
@@ -26517,7 +26517,7 @@ paths:
         id: skill.install
         label_param: source
         risk: write
-        role: admin
+        system_admin: true
       x-agent-hint: 'Installs a public skill onto a sandbox from its source. When
         the user pastes install instructions from a skill hub (a command such as npx
         skills add owner/repo --skill name, a clawhub install line, or a page link),
@@ -26578,7 +26578,7 @@ paths:
         id: skill.uninstall
         label: name
         risk: destructive
-        role: admin
+        system_admin: true
         target: skill.get_installed
       x-agent-hint: Removes a skill from a sandbox image; agents on that sandbox can
         no longer use it. The rebuild takes minutes. To only hide it, use skill.set_enabled
@@ -26628,7 +26628,7 @@ paths:
       x-agent:
         id: skill.get_installed
         risk: read
-        role: admin
+        system_admin: true
       x-agent-hint: 'Returns one installed skill. After skill.install, read it to
         follow the install: status moves from installing to ready or failed, and error
         says why it failed.'
@@ -26692,7 +26692,7 @@ paths:
         id: skill.set_enabled
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: skill.get_installed
       x-agent-hint: 'Shows or hides an installed skill for every agent on that sandbox;
         the files stay installed. Environment values are not set here: the user enters
@@ -28195,7 +28195,7 @@ paths:
         id: skill.install_catalog
         label: name
         risk: write
-        role: admin
+        system_admin: true
         root: ""
         target: skill.get_catalog
       x-agent-hint: Installs a workspace skill from skill.list_catalog onto sandboxes,
@@ -30974,7 +30974,7 @@ paths:
         id: web_search_provider.delete
         label: name
         risk: destructive
-        role: admin
+        system_admin: true
         target: web_search_provider.get
       x-agent-hint: Deletes a saved search service and its credential. Agents referring
         to it may lose search access. Cannot be undone.
@@ -31051,7 +31051,7 @@ paths:
         id: web_search_provider.update
         label: name
         risk: write
-        role: admin
+        system_admin: true
         target: web_search_provider.get
       x-agent-hint: 'Changes name, description or workspace default only; omitted
         fields and all saved connection parameters and credentials are preserved.
@@ -31206,7 +31206,7 @@ paths:
       x-agent:
         id: web_search_provider.test
         risk: probe
-        role: admin
+        system_admin: true
       x-agent-hint: Performs a sample search using saved credentials; success false
         means connection/configuration failed. No configuration is changed. Credentials
         are entered on the settings page.

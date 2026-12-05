@@ -22,7 +22,7 @@ func (s *PlatformAgents) Publish(ctx context.Context, id string, publish bool) e
 	if err != nil {
 		return err
 	}
-	return s.changeRoleGrant(ctx, id, "", caller.UserID, publish)
+	return s.changeRoleGrant(ctx, id, "", caller.UserID, 0, publish)
 }
 
 func (s *PlatformAgents) ChangeRoleGrant(ctx context.Context, id, key string, grant bool) error {
@@ -33,21 +33,30 @@ func (s *PlatformAgents) ChangeRoleGrant(ctx context.Context, id, key string, gr
 	if strings.TrimSpace(key) == "" {
 		return ErrPlatformAgentUnavailable
 	}
-	return s.changeRoleGrant(ctx, id, key, caller.UserID, grant)
+	return s.changeRoleGrant(ctx, id, key, caller.UserID, 0, grant)
 }
 
-func (s *PlatformAgents) changeRoleGrant(ctx context.Context, id, key, admin string, grant bool) error {
+func (s *PlatformAgents) changeRoleGrant(ctx context.Context, id, key, admin string, tenantID uint64, grant bool) error {
 	return s.query(ctx).Transaction(func(tx *gorm.DB) error {
 		source, err := platformAgentID(tx, id, true)
 		if err != nil {
 			return err
 		}
+		if grant && tenantID != 0 {
+			published, err := isPlatformAgentPublished(tx, source, id)
+			if err != nil {
+				return err
+			}
+			if !published {
+				return ErrPlatformAgentUnavailable
+			}
+		}
 		if !grant {
 			return tx.Exec(`DELETE FROM zx_role_agent_grants
-				WHERE source_tenant_id = ? AND agent_id = ? AND role_key = ?`, source, id, key).Error
+				WHERE tenant_id = ? AND source_tenant_id = ? AND agent_id = ? AND role_key = ?`, tenantID, source, id, key).Error
 		}
-		return tx.Exec(`INSERT INTO zx_role_agent_grants (source_tenant_id, agent_id, role_key, granted_by)
-			VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`, source, id, key, admin).Error
+		return tx.Exec(`INSERT INTO zx_role_agent_grants (tenant_id, source_tenant_id, agent_id, role_key, granted_by)
+			VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, tenantID, source, id, key, admin).Error
 	})
 }
 
@@ -55,13 +64,17 @@ func (s *PlatformAgents) RoleGrants(ctx context.Context, id string) ([]string, e
 	if _, err := adminCaller(ctx); err != nil {
 		return nil, err
 	}
+	return s.roleGrants(ctx, id, 0)
+}
+
+func (s *PlatformAgents) roleGrants(ctx context.Context, id string, tenantID uint64) ([]string, error) {
 	db := s.query(ctx)
 	source, err := platformAgentID(db, id, false)
 	if err != nil {
 		return nil, err
 	}
 	keys := []string{}
-	err = db.Table("zx_role_agent_grants").Where("source_tenant_id = ? AND agent_id = ? AND role_key <> ''", source, id).
+	err = db.Table("zx_role_agent_grants").Where("tenant_id = ? AND source_tenant_id = ? AND agent_id = ? AND role_key <> ''", tenantID, source, id).
 		Order("role_key").Pluck("role_key", &keys).Error
 	return keys, err
 }
@@ -106,7 +119,7 @@ const requestsQuery = `SELECT r.*, COALESCE(a.name, '') AS agent_name,
 
 func (s *PlatformAgents) Requests(ctx context.Context, admin bool, limit, offset int) ([]PlatformAgentAccessRequest, error) {
 	caller, browser := BrowserCaller(ctx)
-	if !browser || (!admin && caller.TenantID == 0) || (admin && !types.IsSystemAdminFromContext(ctx)) {
+	if !browser || (!admin && caller.TenantID == 0) || (admin && !canManageAgentAccess(ctx, caller)) {
 		return nil, ErrPlatformAgentForbidden
 	}
 	where := ""
@@ -114,6 +127,9 @@ func (s *PlatformAgents) Requests(ctx context.Context, admin bool, limit, offset
 	if !admin {
 		where = " WHERE r.user_id = ? AND r.tenant_id = ?"
 		args = append(args, caller.UserID, caller.TenantID)
+	} else if !types.IsSystemAdminFromContext(ctx) {
+		where = " WHERE r.tenant_id = ?"
+		args = append(args, caller.TenantID)
 	}
 	list := []PlatformAgentAccessRequest{}
 	err := s.query(ctx).Raw(requestsQuery+where+` ORDER BY (r.status = 'pending') DESC, r.created_at DESC, r.id DESC LIMIT ? OFFSET ?`,
@@ -122,7 +138,7 @@ func (s *PlatformAgents) Requests(ctx context.Context, admin bool, limit, offset
 }
 
 func (s *PlatformAgents) Review(ctx context.Context, requestID, status, note string) error {
-	caller, err := adminCaller(ctx)
+	caller, err := tenantAdminCaller(ctx)
 	if err != nil {
 		return err
 	}
@@ -137,14 +153,16 @@ func (s *PlatformAgents) Review(ctx context.Context, requestID, status, note str
 		if request.ID == "" {
 			return ErrPlatformAgentUnavailable
 		}
+		if !types.IsSystemAdminFromContext(ctx) && request.TenantID != caller.TenantID {
+			return ErrPlatformAgentForbidden
+		}
 		if status == "approved" {
 			source, err := platformAgentID(tx, request.AgentID, true)
 			if err != nil {
 				return err
 			}
-			var published bool
-			if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM zx_role_agent_grants
-				WHERE source_tenant_id = ? AND agent_id = ? AND role_key = '')`, source, request.AgentID).Scan(&published).Error; err != nil {
+			published, err := isPlatformAgentPublished(tx, source, request.AgentID)
+			if err != nil {
 				return err
 			}
 			if source != request.SourceTenantID || !published {
@@ -168,15 +186,19 @@ func (s *PlatformAgents) Review(ctx context.Context, requestID, status, note str
 }
 
 func (s *PlatformAgents) Revoke(ctx context.Context, requestID string) error {
-	if _, err := adminCaller(ctx); err != nil {
+	caller, err := tenantAdminCaller(ctx)
+	if err != nil {
 		return err
 	}
 	return s.query(ctx).Transaction(func(tx *gorm.DB) error {
-		var status string
-		if err := tx.Raw("SELECT status FROM zx_agent_access_requests WHERE id = ? FOR UPDATE", requestID).Scan(&status).Error; err != nil {
+		var request PlatformAgentAccessRequest
+		if err := tx.Raw("SELECT tenant_id, status FROM zx_agent_access_requests WHERE id = ? FOR UPDATE", requestID).Scan(&request).Error; err != nil {
 			return err
 		}
-		if status != "approved" {
+		if request.TenantID != 0 && !types.IsSystemAdminFromContext(ctx) && request.TenantID != caller.TenantID {
+			return ErrPlatformAgentForbidden
+		}
+		if request.Status != "approved" {
 			return ErrPlatformAgentUnavailable
 		}
 		return tx.Exec("DELETE FROM zx_user_agent_grants WHERE request_id = ?", requestID).Error
